@@ -1,68 +1,60 @@
-# PennyPal - Developer Guide
+# PennyPal
+
+Primary developer guide. `CLAUDE.md` covers cross-file architecture that isn't obvious from any single file.
 
 ## Stack
 
-- Svelte 5 + SvelteKit 2 + Vite
-- PostgreSQL via Drizzle ORM
-- Tailwind CSS 4 + bits-ui components
-- Argon2 password hashing
+Svelte 5 + SvelteKit 2 + Vite · Postgres via Drizzle ORM (`postgres` driver) · Tailwind 4 + bits-ui / shadcn-svelte · Valibot validation · Argon2 + OAuth (arctic) auth · `runed` for client state.
 
-## Dev Commands
+## Commands
 
 ```bash
-pnpm dev          # Start dev server
+pnpm dev          # Vite dev server
 pnpm build        # Production build
-pnpm check        # Type-check + Svelte check
-pnpm lint         # ESLint + Prettier check
-pnpm format       # Auto-format with Prettier
+pnpm check        # svelte-kit sync + svelte-check — run before committing
+pnpm lint         # prettier --check . && eslint .
+pnpm format       # prettier --write .
 
-# Database (requires Docker running)
-docker compose up -d
-pnpm db:generate  # Generate migrations from schema changes
+pnpm db:start     # Postgres on :5432 (Docker); required for any db: command
+pnpm db:push      # Push schema straight to the DB (dev)
+pnpm db:generate  # Generate a migration into drizzle/
 pnpm db:migrate   # Apply migrations
-pnpm db:push      # Push schema to DB (dev only)
-pnpm db:studio    # Drizzle Studio GUI
+pnpm db:studio    # Drizzle Studio
+pnpm db:seed      # Seed sample data
 ```
 
-## Prerequisites
+No test runner is configured — `pnpm check` is the only static verification. `DATABASE_URL` must be set (see `.env.example`) for both runtime and `drizzle-kit`.
 
-- **Docker** must be running for database operations
-- **DATABASE_URL** env var required (see `.env.example`)
+## Key paths
 
-## Key Paths
+| Area             | Path                                                                          |
+| ---------------- | ----------------------------------------------------------------------------- |
+| Schema           | `src/lib/server/db/schema/` — one file per table, re-exported from `index.ts` |
+| DB client        | `src/lib/server/db/index.ts`                                                  |
+| Query helpers    | `src/lib/server/db/modules/`                                                  |
+| Remote functions | `src/lib/remote/*.remote.ts` — all server data flow goes through these        |
+| Auth             | `src/lib/server/auth.ts`, `src/lib/server/oauth.ts`, `src/hooks.server.ts`    |
+| Shared schemas   | `src/lib/schemas/`                                                            |
+| Recurring rules  | `src/lib/recurrence.ts` (pure), `src/lib/server/recurring.ts` (DB)            |
+| Routes           | `src/routes/` — `payments/`, `tags/`, `recurring/`, `account/`, `(auth)/`     |
+| UI components    | `src/lib/components/ui/` (shadcn-svelte), `src/lib/components/pp/` (app)      |
+| Migrations       | `drizzle/`                                                                    |
 
-- Schema: `src/lib/server/db/schema.ts`
-- DB client: `src/lib/server/db/index.ts`
-- Auth logic: `src/lib/server/auth.ts`
-- Routes: `src/routes/`
-- Remote functions: `src/lib/remote/`
+## Schema conventions
+
+- JS identifiers are singular (`payment`, `tag`, `user`); Postgres table names are PascalCase (`Payment`, `Tag`, `User`).
+- Join tables are `_TableToTable` with columns `A` / `B` — a Prisma holdover. Preserve it.
+- Spread the shared `timestamps` helper into new tables rather than redefining `createdAt` / `updatedAt`.
+- Every user-owned table carries a `userId` FK and a matching relation in `usersRelations`.
 
 ## Style
 
-- Prettier: tabs, no semicolons, single quotes, 120 print width
-- ESLint + Prettier config in `eslint.config.js` and `.prettierrc`
-- Svelte components use runes syntax (Svelte 5)
-- Drizzle: schema tables use singular names (e.g., `payment`, not `payments`)
+- Prettier: tabs, no semicolons, single quotes, `trailingComma: none`, 120 print width.
+- ESLint: `no-undef` off (TypeScript handles it), `no-unused-vars` warn.
+- Svelte 5 runes throughout. Use the **svelte-code-writer** skill when creating or editing `.svelte` / `.svelte.ts` files.
 
-## Config
+## Config quirks
 
-- `svelte.config.js`: SvelteKit config, enables `experimental.async` and `experimental.remoteFunctions`
-- `vite.config.ts`: Tailwind v4 via `@tailwindcss/vite` plugin
-- `drizzle.config.ts`: Requires `DATABASE_URL` env var
-
-## Type Checking
-
-Run `pnpm check` before committing. ESLint config ignores `no-undef` (handled by TypeScript).
-
-## Svelte Development
-
-When working with Svelte components (.svelte files):
-
-- Use the **svelte-file-editor** agent for creating/editing .svelte files
-- Fetch relevant Svelte docs via MCP tools when needed
-- Run **svelte-autofixer** to validate code before presenting to user
-
-Available skills:
-
-- **svelte-code-writer**: For creating/editing Svelte components
-- **svelte-core-bestpractices**: For analyzing Svelte code patterns
+- `svelte.config.js` enables two load-bearing experimental flags — `kit.experimental.remoteFunctions` and `compilerOptions.experimental.async`. Removing either breaks large parts of the app.
+- Tailwind 4 is wired via `@tailwindcss/vite`; the entrypoint is `src/routes/layout.css` and there is no `tailwind.config.js`.
+- The Vite inspector is bound to `alt-x`.
