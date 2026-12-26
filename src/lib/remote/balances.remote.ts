@@ -15,34 +15,31 @@ export const getBalances = query(async () => {
 
 const balanceName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(255))
 
-const createBalanceSchema = v.object({
+const balanceFields = {
 	name: balanceName,
-	currentAmount: v.number(),
+	startingAmount: v.number(),
 	startsAt: v.date()
-})
+}
 
-export const createBalance = command(createBalanceSchema, async ({ name, currentAmount, startsAt }) => {
+export const createBalance = command(v.object(balanceFields), async ({ name, startingAmount, startsAt }) => {
 	const user = await getLoggedInUser()
 
-	await db.insert(balance).values({ name, startingAmount: currentAmount, startsAt, userId: user.id })
+	await db.insert(balance).values({ name, startingAmount, startsAt, userId: user.id })
 	getBalances().refresh()
 })
 
-const updateBalanceSchema = v.object({
-	id: v.number(),
-	name: balanceName,
-	/** How much to add to (or take from) the balance so it matches the real one. */
-	correction: v.number()
-})
+const updateBalanceSchema = v.object({ id: v.number(), ...balanceFields })
 
-export const updateBalance = command(updateBalanceSchema, async ({ id, name, correction }) => {
+export const updateBalance = command(updateBalanceSchema, async ({ id, name, startingAmount, startsAt }) => {
 	const user = await getLoggedInUser()
 
 	await db
 		.update(balance)
-		.set({ name, startingAmount: sql`${balance.startingAmount} + ${correction}::numeric` })
+		.set({ name, startingAmount, startsAt })
 		.where(and(eq(balance.id, id), eq(balance.userId, user.id)))
 	getBalances().refresh()
+	getRecentEarnings().refresh()
+	getRecentTransfers().refresh()
 })
 
 export const deleteBalance = command(v.number(), async (id) => {
