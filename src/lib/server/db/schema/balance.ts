@@ -4,8 +4,10 @@ import { timestamps } from './helpers'
 import { user } from './user'
 import { payment } from './payment'
 import { earning } from './earning'
+import { transfer } from './transfer'
 
-// The current amount is never stored: it is startingAmount plus earnings minus payments since startsAt.
+// The current amount is never stored: it is startingAmount plus earnings and transfers in,
+// minus payments and transfers out, all since startsAt.
 export const balance = pgTable('Balance', {
 	id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
 	name: varchar('name', { length: 255 }).notNull(),
@@ -22,5 +24,7 @@ export const balancesRelations = relations(balance, ({ one, many }) => ({
 		references: [user.id]
 	}),
 	payments: many(payment),
-	earnings: many(earning)
+	earnings: many(earning),
+	transfersOut: many(transfer, { relationName: 'transfersOut' }),
+	transfersIn: many(transfer, { relationName: 'transfersIn' })
 }))

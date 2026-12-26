@@ -1,10 +1,13 @@
 <script lang="ts">
 	import {
 		confirmEarning,
+		confirmTransfer,
 		deleteBalance,
 		deleteEarning,
+		deleteTransfer,
 		getBalances,
-		getRecentEarnings
+		getRecentEarnings,
+		getRecentTransfers
 	} from '#lib/remote/balances.remote.js'
 	import { Button } from '#lib/components/ui/button/index.js'
 	import { dialogs } from '#lib/components/pp/confirm-dialog/index.js'
@@ -14,24 +17,30 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil'
 	import Trash2Icon from '@lucide/svelte/icons/trash-2'
 	import CheckIcon from '@lucide/svelte/icons/check'
+	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right'
 	import BalanceDialog from './balance-dialog.svelte'
 	import EarningDialog from './earning-dialog.svelte'
+	import TransferDialog from './transfer-dialog.svelte'
 
 	const balances = $derived(await getBalances())
 	const earnings = $derived(await getRecentEarnings())
+	const transfers = $derived(await getRecentTransfers())
 
 	type Balance = (typeof balances)[number]
 	type Earning = (typeof earnings)[number]
+	type Transfer = (typeof transfers)[number]
 
 	let openBalance = $state.raw<Balance | 'new' | null>(null)
 	let openEarning = $state.raw<Earning | { balanceId: number } | null>(null)
+	let openTransfer = $state.raw<Transfer | { fromBalanceId: number; toBalanceId: number } | null>(null)
 
 	const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
 	function confirmDeleteBalance(b: Balance) {
 		dialogs.danger(() => deleteBalance(b.id), {
 			title: `Delete “${b.name}”?`,
-			message: "Its earnings are deleted too. Its payments are kept, without a balance. This can't be undone.",
+			message:
+				"Its earnings are deleted too. Its payments are kept, without a balance. Its transfers stay on the other balance. This can't be undone.",
 			confirmText: 'Delete balance'
 		})
 	}
@@ -41,6 +50,17 @@
 			title: 'Delete this earning?',
 			message: `${formatMoney(e.amount)} on ${dateFormat.format(e.createdAt)}${e.note ? ` — “${e.note}”` : ''}. This can't be undone.`,
 			confirmText: 'Delete earning'
+		})
+	}
+
+	const transferRoute = (t: Transfer) =>
+		`${t.fromBalanceName ?? 'Deleted balance'} to ${t.toBalanceName ?? 'Deleted balance'}`
+
+	function confirmDeleteTransfer(t: Transfer) {
+		dialogs.danger(() => deleteTransfer(t.id), {
+			title: 'Delete this transfer?',
+			message: `${formatMoney(t.amount)}, ${transferRoute(t)}, on ${dateFormat.format(t.createdAt)}. This can't be undone.`,
+			confirmText: 'Delete transfer'
 		})
 	}
 </script>
@@ -73,9 +93,19 @@
 <div class="p-4 md:p-10 md:pt-4">
 	<div class="mb-4 flex items-end justify-between">
 		<h1 class="font-display text-xl font-bold tracking-[-0.03em] text-foreground md:text-2xl">Balances</h1>
-		{#if balances.length > 0}
-			<Button onclick={() => (openBalance = 'new')}><PlusIcon size={15} /> New balance</Button>
-		{/if}
+		<div class="flex flex-wrap justify-end gap-2.5">
+			{#if balances.length > 1}
+				<Button
+					variant="secondary"
+					onclick={() => (openTransfer = { fromBalanceId: balances[0].id, toBalanceId: balances[1].id })}
+				>
+					<ArrowLeftRightIcon size={15} /> Transfer
+				</Button>
+			{/if}
+			{#if balances.length > 0}
+				<Button onclick={() => (openBalance = 'new')}><PlusIcon size={15} /> New balance</Button>
+			{/if}
+		</div>
 	</div>
 
 	{#if balances.length === 0}
@@ -112,8 +142,8 @@
 							{formatMoney(b.current)}
 						</div>
 						<div class="mt-2.5 flex flex-wrap gap-x-3 text-[12.5px] tabular-nums text-muted-foreground">
-							<span>{formatMoney(b.earned)} in</span>
-							<span>{formatMoney(b.spent)} out</span>
+							<span>{formatMoney(b.moneyIn)} in</span>
+							<span>{formatMoney(b.moneyOut)} out</span>
 							<span>since {dateFormat.format(b.startsAt)}</span>
 						</div>
 					</div>
@@ -171,8 +201,51 @@
 				<li class="px-4 py-8 text-center text-[13.5px] text-faint">No earnings yet.</li>
 			{/each}
 		</ul>
+
+		{#if transfers.length > 0}
+			<h2 class="mb-3 mt-8 font-display text-[19px] font-semibold tracking-[-0.02em]">Transfers</h2>
+			<ul class="m-0 list-none overflow-hidden rounded-card border bg-card p-0">
+				{#each transfers as t (t.id)}
+					<li
+						class={[
+							'flex items-center gap-2 border-t border-border px-4 py-3 first:border-t-0 md:px-6',
+							!t.confirmed && 'bg-warn/5'
+						]}
+					>
+						<div class="min-w-0 flex-1">
+							<div class="text-base font-semibold tabular-nums">{formatMoney(t.amount)}</div>
+							<div class="text-[13px] break-words text-muted-foreground">
+								{[
+									transferRoute(t),
+									dateFormat.format(t.createdAt),
+									!t.counted && 'not counted, from before this balance'
+								]
+									.filter(Boolean)
+									.join(' · ')}
+							</div>
+						</div>
+						{#if !t.confirmed}
+							<Button
+								variant="secondary"
+								size="sm"
+								onclick={() => confirmTransfer(t.id)}
+								class="h-7 rounded-full px-2.5 text-[11.5px] font-semibold"
+							>
+								<CheckIcon class="size-3" /> Confirm
+							</Button>
+						{/if}
+						{@render rowActions(
+							'transfer',
+							() => (openTransfer = t),
+							() => confirmDeleteTransfer(t)
+						)}
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	{/if}
 </div>
 
 <BalanceDialog balance={openBalance} onclose={() => (openBalance = null)} />
 <EarningDialog earning={openEarning} onclose={() => (openEarning = null)} />
+<TransferDialog transfer={openTransfer} onclose={() => (openTransfer = null)} />

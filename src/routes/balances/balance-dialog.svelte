@@ -78,7 +78,7 @@
 			<span class="text-[12px] text-faint">
 				{editing
 					? 'Change this if it no longer matches the real amount.'
-					: 'Payments and earnings from today on will change it.'}
+					: 'Payments, earnings and transfers from today on will change it.'}
 			</span>
 		</label>
 

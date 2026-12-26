@@ -7,16 +7,18 @@
 		value = $bindable(null),
 		label,
 		optional = true,
+		placeholder = 'No balance',
 		class: className
 	}: {
 		value?: number | null
 		label: string
 		optional?: boolean
+		placeholder?: string
 		class?: string
 	} = $props()
 
 	const balances = $derived(await getBalances())
-	const selectedName = $derived(balances.find((b) => b.id === value)?.name ?? 'No balance')
+	const selectedName = $derived(balances.find((b) => b.id === value)?.name ?? placeholder)
 </script>
 
 {#if balances.length > 0}
