@@ -4,6 +4,7 @@ import { timestamps } from './helpers'
 import { user } from './user'
 import { payment } from './payment'
 import { recurringPaymentsToTags } from './recurringPaymentsToTags'
+import { balance } from './balance'
 
 export const recurringIntervalEnum = pgEnum('RecurringInterval', ['weekly', 'monthly', 'yearly', 'daily'])
 
@@ -25,6 +26,7 @@ export const recurringPayment = pgTable(
 		// Rolling (true): each cycle re-anchors to the actual payment date — quota subs;
 		// pay early/late and the schedule follows (see reanchorRollingRule).
 		rolling: boolean('rolling').notNull().default(false),
+		balanceId: integer('balanceId').references(() => balance.id, { onDelete: 'set null' }),
 		...timestamps,
 		userId: uuid('userId')
 			.notNull()

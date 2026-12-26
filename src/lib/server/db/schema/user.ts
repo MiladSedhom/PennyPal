@@ -7,6 +7,8 @@ import { tag } from './tag'
 import { budget } from './budget'
 import { session } from './session'
 import { recurringPayment } from './recurringPayment'
+import { balance } from './balance'
+import { earning } from './earning'
 
 export const user = pgTable('User', {
 	id: uuid('id').primaryKey().defaultRandom(),
@@ -23,5 +25,7 @@ export const usersRelations = relations(user, ({ many }) => ({
 	tags: many(tag),
 	budgets: many(budget),
 	sessions: many(session),
-	recurringPayments: many(recurringPayment)
+	recurringPayments: many(recurringPayment),
+	balances: many(balance),
+	earnings: many(earning)
 }))

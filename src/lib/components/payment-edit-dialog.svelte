@@ -3,6 +3,7 @@
 	import { Button } from '#lib/components/ui/button/index.js'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
+	import BalanceSelect from '#lib/components/balance-select.svelte'
 	import { updatePayment } from '#lib/remote/payments.remote.js'
 	import { CalendarDate, getLocalTimeZone } from '@internationalized/date'
 	import CheckIcon from '@lucide/svelte/icons/check'
@@ -14,6 +15,7 @@
 		amount: number
 		note: string | null
 		createdAt: string | Date
+		balanceId: number | null
 		tags: Tag[]
 	}
 
@@ -33,6 +35,7 @@
 	let amount = $derived(payment?.amount ?? 0)
 	let note = $derived(payment?.note ?? '')
 	let selectedTags = $derived(payment?.tags.map((t) => t.id) ?? [])
+	let balanceId = $derived(payment?.balanceId ?? null)
 	let date = $derived.by(() => {
 		const d = payment ? new Date(payment.createdAt) : new Date()
 		return new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate())
@@ -48,7 +51,7 @@
 			const orig = new Date(payment.createdAt)
 			const next = date.toDate(getLocalTimeZone())
 			next.setHours(orig.getHours(), orig.getMinutes(), orig.getSeconds(), orig.getMilliseconds())
-			await updatePayment({ id: payment.id, amount, note, tags: selectedTags, date: next })
+			await updatePayment({ id: payment.id, amount, note, tags: selectedTags, date: next, balanceId })
 			onsaved?.()
 			onclose()
 		} finally {
@@ -102,6 +105,8 @@
 				class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-[13.5px] text-foreground"
 			/>
 		</div>
+
+		<BalanceSelect bind:value={balanceId} label="Paid from" />
 
 		<div class="mt-1 flex gap-2 md:justify-end">
 			<button

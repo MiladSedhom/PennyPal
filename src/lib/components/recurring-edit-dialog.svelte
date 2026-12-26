@@ -4,6 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.js'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
+	import BalanceSelect from '#lib/components/balance-select.svelte'
 	import { createRecurringPayment, updateRecurringPayment } from '#lib/remote/recurring.remote.js'
 	import {
 		MAX_INTERVAL_COUNT,
@@ -28,6 +29,7 @@
 		startDate: string | Date
 		endDate: string | Date | null
 		rolling: boolean
+		balanceId: number | null
 		tags: Tag[]
 	}
 
@@ -61,6 +63,7 @@
 	let startDate = $derived<DateValue>(editing ? toCalendarDate(editing.startDate) : today())
 	let endDate = $derived<DateValue | undefined>(editing?.endDate ? toCalendarDate(editing.endDate) : undefined)
 	let rolling = $derived(editing?.rolling ?? false)
+	let balanceId = $derived(editing?.balanceId ?? null)
 
 	const schedule = $derived<Schedule>({
 		interval,
@@ -111,7 +114,8 @@
 				intervalCount,
 				startDate: schedule.startDate,
 				endDate: endDateAsDate,
-				rolling
+				rolling,
+				balanceId
 			}
 			if (editing) await updateRecurringPayment({ id: editing.id, ...payload })
 			else await createRecurringPayment(payload)
@@ -249,6 +253,8 @@
 				class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-[13.5px] text-foreground"
 			/>
 		</div>
+
+		<BalanceSelect bind:value={balanceId} label="Paid from" />
 
 		{#if preview.length > 0}
 			<div class="rounded-[10px] bg-muted px-3 py-2.5 text-[12.5px] text-muted-foreground">

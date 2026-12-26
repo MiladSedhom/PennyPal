@@ -118,6 +118,7 @@ export async function catchUpRecurringPayments(userId: string, opts?: { force?: 
 						note: rule.note,
 						createdAt: dueDate,
 						recurringPaymentId: rule.id,
+						balanceId: rule.balanceId,
 						confirmed: false,
 						userId: rule.userId
 					})
@@ -159,6 +160,7 @@ export async function catchUpRecurringPayments(userId: string, opts?: { force?: 
 							note: rule.note,
 							createdAt: date,
 							recurringPaymentId: rule.id,
+							balanceId: rule.balanceId,
 							confirmed: false,
 							userId: rule.userId
 						}))
