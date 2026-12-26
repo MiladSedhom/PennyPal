@@ -64,7 +64,7 @@ export const createRecurringPayment = command(createRuleSchema, async (input) =>
 		const [rule] = await tx
 			.insert(recurringPayment)
 			.values({
-				amount: Math.round(input.amount),
+				amount: input.amount,
 				note: input.note,
 				interval: input.interval,
 				intervalCount: input.intervalCount,
@@ -114,7 +114,7 @@ export const updateRecurringPayment = command(updateRuleSchema, async (input) =>
 		await tx
 			.update(recurringPayment)
 			.set({
-				amount: Math.round(input.amount),
+				amount: input.amount,
 				note: input.note,
 				interval: input.interval,
 				intervalCount: input.intervalCount,

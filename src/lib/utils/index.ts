@@ -12,11 +12,15 @@ export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, 'childre
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>
 export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null }
 
-const egp = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EGP', maximumFractionDigits: 0 })
+const egp = new Intl.NumberFormat('en-US', {
+	style: 'currency',
+	currency: 'EGP',
+	trailingZeroDisplay: 'stripIfInteger'
+})
 
-/** Format an amount as EGP, e.g. 2150 -> "EGP 2,150". */
+/** Format an amount as EGP, e.g. 2150 -> "EGP 2,150" and 99.5 -> "EGP 99.50". */
 export function formatMoney(amount: number): string {
-	return egp.format(Math.round(amount))
+	return egp.format(amount)
 }
 
 export function formatRelativeTime(date: Date, locale: string = 'en'): string {

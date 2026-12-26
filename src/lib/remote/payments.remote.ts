@@ -55,7 +55,7 @@ export const createPayments = command(paymentsSchema, async ({ payments }) => {
 			.insert(payment)
 			.values(
 				payments.map((p) => ({
-					amount: Math.round(p.amount),
+					amount: p.amount,
 					note: p.note,
 					createdAt: p.date,
 					userId: user.id
@@ -91,7 +91,7 @@ export const updatePayment = command(paymentUpdateSchema, async ({ id, amount, n
 	await db.transaction(async (tx) => {
 		const [updated] = await tx
 			.update(payment)
-			.set({ amount: Math.round(amount), note, createdAt: date })
+			.set({ amount, note, createdAt: date })
 			.where(and(eq(payment.id, id), eq(payment.userId, user.id)))
 			.returning({ id: payment.id, recurringPaymentId: payment.recurringPaymentId })
 		if (!updated) return
@@ -173,8 +173,8 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 
 	const filters = [eq(payment.userId, user.id)]
 
-	if (args.amountMin != null) filters.push(gte(payment.amount, Math.round(args.amountMin)))
-	if (args.amountMax != null) filters.push(lte(payment.amount, Math.round(args.amountMax)))
+	if (args.amountMin != null) filters.push(gte(payment.amount, args.amountMin))
+	if (args.amountMax != null) filters.push(lte(payment.amount, args.amountMax))
 	if (args.createdFrom) filters.push(gte(payment.createdAt, new Date(args.createdFrom)))
 	if (args.createdBefore) filters.push(lt(payment.createdAt, new Date(args.createdBefore)))
 	if (args.search.trim()) {
@@ -210,7 +210,7 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 	})
 
 	const [{ sum, total }] = await db
-		.select({ total: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${payment.amount}), 0)::int` })
+		.select({ total: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${payment.amount}), 0)::float8` })
 		.from(payment)
 		.where(where)
 
@@ -246,7 +246,7 @@ export const getPaymentTagsFilterOptions = query(async () => {
 			color: tag.color,
 			icon: tag.icon,
 			count: sql<number>`count(*)::int`,
-			spend: sql<number>`coalesce(sum(${payment.amount}), 0)::int`
+			spend: sql<number>`coalesce(sum(${payment.amount}), 0)::float8`
 		})
 		.from(tag)
 		.innerJoin(paymentsToTags, eq(paymentsToTags.tagId, tag.id))
@@ -255,7 +255,7 @@ export const getPaymentTagsFilterOptions = query(async () => {
 		.groupBy(tag.id, tag.name, tag.color, tag.icon)
 
 	const [{ biggestPayment }] = await db
-		.select({ biggestPayment: sql<number>`coalesce(max(${payment.amount}), 0)::int` })
+		.select({ biggestPayment: sql<number>`ceil(coalesce(max(${payment.amount}), 0))::int` })
 		.from(payment)
 		.where(eq(payment.userId, user.id))
 

@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, integer, text, timestamp, boolean, uuid, index } from 'drizzle-orm/pg-core'
+import { pgTable, pgEnum, integer, numeric, text, timestamp, boolean, uuid, index } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
 import { timestamps } from './helpers'
 import { user } from './user'
@@ -11,7 +11,7 @@ export const recurringPayment = pgTable(
 	'RecurringPayment',
 	{
 		id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-		amount: integer('amount').notNull(),
+		amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }).notNull(),
 		note: text('note'),
 		interval: recurringIntervalEnum('interval').notNull(),
 		intervalCount: integer('intervalCount').notNull().default(1),

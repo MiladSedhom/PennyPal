@@ -161,7 +161,7 @@
 					bind:value={p.amount}
 					bind:this={refs.amount[index]}
 					placeholder="0"
-					step="1"
+					step="any"
 					min="0"
 					onkeydown={(e) => amountKeydown(e, index)}
 					class="col-[2] row-[2] w-full rounded-sm border border-transparent bg-muted px-2.5 py-2 text-right font-mono text-[13.5px] font-medium text-foreground hover:bg-muted md:col-auto md:row-auto md:bg-transparent"

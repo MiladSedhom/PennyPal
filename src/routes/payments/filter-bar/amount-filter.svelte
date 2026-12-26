@@ -43,7 +43,7 @@
 
 	function parseAmount(text: string): number | null {
 		const value = text.trim()
-		return value === '' ? null : Math.max(0, Math.round(Number(value)))
+		return value === '' ? null : Math.max(0, Number(value))
 	}
 </script>
 
@@ -73,7 +73,7 @@
 	<div class="relative flex flex-1 items-center">
 		<span class="absolute left-[12px] font-mono text-[13px] text-faint">EGP</span>
 		<input
-			inputmode="numeric"
+			inputmode="decimal"
 			aria-label="Minimum amount"
 			placeholder="Min"
 			value={filters.amountMin ?? ''}
@@ -85,7 +85,7 @@
 	<div class="relative flex flex-1 items-center">
 		<span class="absolute left-[12px] font-mono text-[13px] text-faint">EGP</span>
 		<input
-			inputmode="numeric"
+			inputmode="decimal"
 			aria-label="Maximum amount"
 			placeholder="Max"
 			value={filters.amountMax ?? ''}
