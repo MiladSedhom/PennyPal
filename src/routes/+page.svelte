@@ -213,7 +213,6 @@
 		return out.slice(0, 3)
 	})
 
-	const totalDisplay = $derived(total.toLocaleString('en-US'))
 	*/
 </script>
 
@@ -262,7 +261,7 @@
 				{/if}
 			</div>
 			<div>
-				<div class="font-display text-[60px] font-bold leading-none tracking-[-0.045em]">${totalDisplay}</div>
+				<div class="font-display text-[60px] font-bold leading-none tracking-[-0.045em]">{formatMoney(total)}</div>
 				{#if budget}
 					<div class="mt-4 h-2 overflow-hidden rounded-full bg-primary/12">
 						<div class="h-full rounded-full bg-primary" style:width="{pctUsed}%"></div>

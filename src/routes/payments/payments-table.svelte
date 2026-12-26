@@ -101,7 +101,7 @@
 						{#each headerGroup.headers as header (header.id)}
 							<Table.Head
 								class="px-6 py-3 {header.column.id === 'amount'
-									? 'w-[130px]'
+									? 'w-[160px]'
 									: header.column.id === 'date'
 										? 'w-[150px]'
 										: header.column.id === 'actions'

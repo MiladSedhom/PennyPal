@@ -4,7 +4,7 @@ import { timestamps } from './helpers'
 import { user } from './user'
 
 // A budget is an overall monthly spending cap over a [startMonth, endMonth] range.
-// endMonth may be null (open-ended). Amounts are whole dollars.
+// endMonth may be null (open-ended). Amounts are whole EGP.
 export const budget = pgTable('Budget', {
 	id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
 	amount: integer('amount').notNull(),
