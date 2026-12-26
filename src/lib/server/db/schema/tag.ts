@@ -11,7 +11,7 @@ export const tag = pgTable(
 		name: varchar('name', { length: 255 }).notNull(),
 		color: varchar('color', { length: 32 }).notNull().default('sage'),
 		icon: varchar('icon', { length: 64 }).notNull().default('Tag'),
-		// Optional per-tag monthly budget, in whole dollars.
+		// Optional per-tag monthly budget, in whole EGP.
 		budget: integer('budget'),
 		userId: uuid('userId')
 			.notNull()

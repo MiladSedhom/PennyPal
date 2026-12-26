@@ -3,7 +3,9 @@ import { db } from '#lib/server/db/index.js'
 import { payment, paymentsToTags, tag } from '#lib/server/db/schema/index.js'
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
+import { getBalances } from '#lib/remote/balances.remote.js'
 import { reanchorRollingRule } from '#lib/server/recurring.js'
+import { requireOwnBalance } from '#lib/server/balances.js'
 import * as v from 'valibot'
 
 export const getPayments = query(async () => {
@@ -26,6 +28,7 @@ export const getPayments = query(async () => {
 		note: p.note,
 		createdAt: p.createdAt,
 		recurringPaymentId: p.recurringPaymentId,
+		balanceId: p.balanceId,
 		confirmed: p.confirmed,
 		tags: p.paymentsToTags.map((ptt) => ({
 			id: ptt.tag.id,
@@ -44,20 +47,23 @@ const paymentsSchema = v.object({
 			tags: v.array(v.number()),
 			date: v.date()
 		})
-	)
+	),
+	balanceId: v.nullable(v.number())
 })
 
-export const createPayments = command(paymentsSchema, async ({ payments }) => {
+export const createPayments = command(paymentsSchema, async ({ payments, balanceId }) => {
 	const user = await getLoggedInUser()
+	await requireOwnBalance(user.id, balanceId)
 
 	await db.transaction(async (tx) => {
 		const insertedPayments = await tx
 			.insert(payment)
 			.values(
 				payments.map((p) => ({
-					amount: Math.round(p.amount),
+					amount: p.amount,
 					note: p.note,
 					createdAt: p.date,
+					balanceId,
 					userId: user.id
 				}))
 			)
@@ -74,6 +80,8 @@ export const createPayments = command(paymentsSchema, async ({ payments }) => {
 			await tx.insert(paymentsToTags).values(paymentTagRelations)
 		}
 	})
+
+	getBalances().refresh()
 })
 
 const paymentUpdateSchema = v.object({
@@ -81,17 +89,19 @@ const paymentUpdateSchema = v.object({
 	amount: v.pipe(v.number(), v.minValue(0)),
 	note: v.string(),
 	tags: v.array(v.number()),
-	date: v.date()
+	date: v.date(),
+	balanceId: v.nullable(v.number())
 })
 
-export const updatePayment = command(paymentUpdateSchema, async ({ id, amount, note, tags, date }) => {
+export const updatePayment = command(paymentUpdateSchema, async ({ id, amount, note, tags, date, balanceId }) => {
 	const user = await getLoggedInUser()
+	await requireOwnBalance(user.id, balanceId)
 
 	let recurringId: number | null = null
 	await db.transaction(async (tx) => {
 		const [updated] = await tx
 			.update(payment)
-			.set({ amount: Math.round(amount), note, createdAt: date })
+			.set({ amount, note, createdAt: date, balanceId })
 			.where(and(eq(payment.id, id), eq(payment.userId, user.id)))
 			.returning({ id: payment.id, recurringPaymentId: payment.recurringPaymentId })
 		if (!updated) return
@@ -107,6 +117,7 @@ export const updatePayment = command(paymentUpdateSchema, async ({ id, amount, n
 	if (recurringId != null) await reanchorRollingRule(recurringId)
 
 	getPayments().refresh()
+	getBalances().refresh()
 })
 
 export const confirmPayment = command(v.number(), async (id) => {
@@ -151,6 +162,7 @@ export const deletePayment = command(v.number(), async (id) => {
 	if (recurringId != null) await reanchorRollingRule(recurringId)
 
 	getPayments().refresh()
+	getBalances().refresh()
 })
 
 const pageArgsSchema = v.object({
@@ -173,8 +185,8 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 
 	const filters = [eq(payment.userId, user.id)]
 
-	if (args.amountMin != null) filters.push(gte(payment.amount, Math.round(args.amountMin)))
-	if (args.amountMax != null) filters.push(lte(payment.amount, Math.round(args.amountMax)))
+	if (args.amountMin != null) filters.push(gte(payment.amount, args.amountMin))
+	if (args.amountMax != null) filters.push(lte(payment.amount, args.amountMax))
 	if (args.createdFrom) filters.push(gte(payment.createdAt, new Date(args.createdFrom)))
 	if (args.createdBefore) filters.push(lt(payment.createdAt, new Date(args.createdBefore)))
 	if (args.search.trim()) {
@@ -210,7 +222,7 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 	})
 
 	const [{ sum, total }] = await db
-		.select({ total: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${payment.amount}), 0)::int` })
+		.select({ total: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${payment.amount}), 0)::float8` })
 		.from(payment)
 		.where(where)
 
@@ -221,6 +233,7 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 			note: p.note,
 			createdAt: p.createdAt,
 			recurringPaymentId: p.recurringPaymentId,
+			balanceId: p.balanceId,
 			confirmed: p.confirmed,
 			tags: p.paymentsToTags.map((ptt) => ({
 				id: ptt.tag.id,
@@ -246,7 +259,7 @@ export const getPaymentTagsFilterOptions = query(async () => {
 			color: tag.color,
 			icon: tag.icon,
 			count: sql<number>`count(*)::int`,
-			spend: sql<number>`coalesce(sum(${payment.amount}), 0)::int`
+			spend: sql<number>`coalesce(sum(${payment.amount}), 0)::float8`
 		})
 		.from(tag)
 		.innerJoin(paymentsToTags, eq(paymentsToTags.tagId, tag.id))
@@ -255,7 +268,7 @@ export const getPaymentTagsFilterOptions = query(async () => {
 		.groupBy(tag.id, tag.name, tag.color, tag.icon)
 
 	const [{ biggestPayment }] = await db
-		.select({ biggestPayment: sql<number>`coalesce(max(${payment.amount}), 0)::int` })
+		.select({ biggestPayment: sql<number>`ceil(coalesce(max(${payment.amount}), 0))::int` })
 		.from(payment)
 		.where(eq(payment.userId, user.id))
 

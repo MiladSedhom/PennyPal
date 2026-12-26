@@ -4,6 +4,8 @@ import { payment, paymentsToTags, recurringPayment, recurringPaymentsToTags } fr
 import { and, asc, eq } from 'drizzle-orm'
 import { getLoggedInUser } from './auth.remote'
 import { getPayments } from './payments.remote'
+import { getBalances } from './balances.remote'
+import { requireOwnBalance } from '#lib/server/balances.js'
 import { catchUpRecurringPayments, reanchorRollingRule } from '#lib/server/recurring.js'
 import { firstOccurrenceAtOrAfter, MAX_INTERVAL_COUNT, type Schedule } from '#lib/recurrence.js'
 import * as v from 'valibot'
@@ -28,6 +30,7 @@ export const getRecurringPayments = query(async () => {
 		endDate: r.endDate,
 		paused: r.paused,
 		rolling: r.rolling,
+		balanceId: r.balanceId,
 		tags: r.recurringPaymentsToTags.map((rt) => ({
 			id: rt.tag.id,
 			name: rt.tag.name,
@@ -45,7 +48,8 @@ const ruleFields = {
 	intervalCount: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_INTERVAL_COUNT)),
 	startDate: v.date(),
 	endDate: v.nullable(v.date()),
-	rolling: v.boolean()
+	rolling: v.boolean(),
+	balanceId: v.nullable(v.number())
 }
 const endAfterStart = 'End date must be after the start date.'
 const createRuleSchema = v.pipe(
@@ -59,12 +63,13 @@ const updateRuleSchema = v.pipe(
 
 export const createRecurringPayment = command(createRuleSchema, async (input) => {
 	const user = await getLoggedInUser()
+	await requireOwnBalance(user.id, input.balanceId)
 
 	await db.transaction(async (tx) => {
 		const [rule] = await tx
 			.insert(recurringPayment)
 			.values({
-				amount: Math.round(input.amount),
+				amount: input.amount,
 				note: input.note,
 				interval: input.interval,
 				intervalCount: input.intervalCount,
@@ -72,6 +77,7 @@ export const createRecurringPayment = command(createRuleSchema, async (input) =>
 				nextRunAt: input.startDate,
 				endDate: input.endDate,
 				rolling: input.rolling,
+				balanceId: input.balanceId,
 				userId: user.id
 			})
 			.returning({ id: recurringPayment.id })
@@ -87,6 +93,7 @@ export const createRecurringPayment = command(createRuleSchema, async (input) =>
 	if (input.startDate.getTime() <= Date.now()) {
 		await catchUpRecurringPayments(user.id, { force: true })
 		getPayments().refresh()
+		getBalances().refresh()
 	}
 
 	getRecurringPayments().refresh()
@@ -94,6 +101,7 @@ export const createRecurringPayment = command(createRuleSchema, async (input) =>
 
 export const updateRecurringPayment = command(updateRuleSchema, async (input) => {
 	const user = await getLoggedInUser()
+	await requireOwnBalance(user.id, input.balanceId)
 
 	const [existing] = await db
 		.select()
@@ -114,13 +122,14 @@ export const updateRecurringPayment = command(updateRuleSchema, async (input) =>
 		await tx
 			.update(recurringPayment)
 			.set({
-				amount: Math.round(input.amount),
+				amount: input.amount,
 				note: input.note,
 				interval: input.interval,
 				intervalCount: input.intervalCount,
 				startDate: input.startDate,
 				endDate: input.endDate,
 				rolling: input.rolling,
+				balanceId: input.balanceId,
 				nextRunAt
 			})
 			.where(eq(recurringPayment.id, input.id))
@@ -138,6 +147,7 @@ export const updateRecurringPayment = command(updateRuleSchema, async (input) =>
 
 	await catchUpRecurringPayments(user.id, { force: true })
 	getPayments().refresh()
+	getBalances().refresh()
 	getRecurringPayments().refresh()
 })
 
@@ -164,6 +174,7 @@ export const renewRecurringPayment = command(v.object({ id: v.number(), date: v.
 				note: rule.note,
 				createdAt: date,
 				recurringPaymentId: rule.id,
+				balanceId: rule.balanceId,
 				// You're explicitly logging this payment, so it doesn't need re-confirming.
 				confirmed: true,
 				userId: user.id
@@ -177,6 +188,7 @@ export const renewRecurringPayment = command(v.object({ id: v.number(), date: v.
 
 	await reanchorRollingRule(id)
 	getPayments().refresh()
+	getBalances().refresh()
 	getRecurringPayments().refresh()
 })
 

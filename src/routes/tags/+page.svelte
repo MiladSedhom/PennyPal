@@ -162,12 +162,12 @@
 			<label class="block">
 				<span class="caption mb-2 block">Monthly budget</span>
 				<div class="relative flex items-center">
-					<span class="absolute left-[14px] font-mono text-[14px] text-faint">$</span>
+					<span class="absolute left-[14px] font-mono text-[14px] text-faint">EGP</span>
 					<input
 						{...fields.budget.as('text')}
 						inputmode="numeric"
 						placeholder="—"
-						class="w-full rounded-sm border border-border bg-muted py-[11px] pl-[26px] pr-[14px] font-mono text-[14px] font-medium text-foreground outline-none focus:border-ring"
+						class="w-full rounded-sm border border-border bg-muted py-[11px] pl-[50px] pr-[14px] font-mono text-[14px] font-medium text-foreground outline-none focus:border-ring"
 					/>
 				</div>
 			</label>

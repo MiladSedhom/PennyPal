@@ -150,7 +150,7 @@
 					</div>
 
 					<div class="group hidden items-center gap-4 px-6 py-4 md:flex">
-						<div class="w-[88px] shrink-0 text-[16.5px] font-bold tabular-nums">{formatMoney(r.amount)}</div>
+						<div class="w-[120px] shrink-0 text-[16.5px] font-bold tabular-nums">{formatMoney(r.amount)}</div>
 
 						<span class="flex shrink-0 flex-wrap items-center gap-1.5">
 							{#each r.tags as t (t.id)}

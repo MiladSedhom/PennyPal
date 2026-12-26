@@ -20,10 +20,10 @@
 	const ceiling = $derived(Math.max(largestPayment, 500))
 
 	const presets = [
-		{ label: '< $25', min: null, max: 25 },
-		{ label: '$25–100', min: 25, max: 100 },
-		{ label: '$100–500', min: 100, max: 500 },
-		{ label: '$500+', min: 500, max: null }
+		{ label: '< 25', min: null, max: 25 },
+		{ label: '25–100', min: 25, max: 100 },
+		{ label: '100–500', min: 100, max: 500 },
+		{ label: '500+', min: 500, max: null }
 	]
 	const activePreset = $derived(
 		presets.find((p) => p.min === filters.amountRange.min && p.max === filters.amountRange.max)?.label ?? ''
@@ -43,7 +43,7 @@
 
 	function parseAmount(text: string): number | null {
 		const value = text.trim()
-		return value === '' ? null : Math.max(0, Math.round(Number(value)))
+		return value === '' ? null : Math.max(0, Number(value))
 	}
 </script>
 
@@ -71,26 +71,26 @@
 />
 <div class="mt-4 flex items-center gap-2">
 	<div class="relative flex flex-1 items-center">
-		<span class="absolute left-[12px] font-mono text-[13px] text-faint">$</span>
+		<span class="absolute left-[12px] font-mono text-[13px] text-faint">EGP</span>
 		<input
-			inputmode="numeric"
+			inputmode="decimal"
 			aria-label="Minimum amount"
 			placeholder="Min"
 			value={filters.amountMin ?? ''}
 			oninput={(e) => (filters.amountMin = parseAmount(e.currentTarget.value))}
-			class="w-full rounded-sm border border-border bg-muted py-[8px] pl-[24px] pr-[10px] font-mono text-[13px] font-medium text-foreground outline-none focus:border-ring"
+			class="w-full rounded-sm border border-border bg-muted py-[8px] pl-[44px] pr-[10px] font-mono text-[13px] font-medium text-foreground outline-none focus:border-ring"
 		/>
 	</div>
 	<span class="text-faint">–</span>
 	<div class="relative flex flex-1 items-center">
-		<span class="absolute left-[12px] font-mono text-[13px] text-faint">$</span>
+		<span class="absolute left-[12px] font-mono text-[13px] text-faint">EGP</span>
 		<input
-			inputmode="numeric"
+			inputmode="decimal"
 			aria-label="Maximum amount"
 			placeholder="Max"
 			value={filters.amountMax ?? ''}
 			oninput={(e) => (filters.amountMax = parseAmount(e.currentTarget.value))}
-			class="w-full rounded-sm border border-border bg-muted py-[8px] pl-[24px] pr-[10px] font-mono text-[13px] font-medium text-foreground outline-none focus:border-ring"
+			class="w-full rounded-sm border border-border bg-muted py-[8px] pl-[44px] pr-[10px] font-mono text-[13px] font-medium text-foreground outline-none focus:border-ring"
 		/>
 	</div>
 </div>

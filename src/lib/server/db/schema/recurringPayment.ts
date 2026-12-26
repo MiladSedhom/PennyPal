@@ -1,9 +1,10 @@
-import { pgTable, pgEnum, integer, text, timestamp, boolean, uuid, index } from 'drizzle-orm/pg-core'
+import { pgTable, pgEnum, integer, numeric, text, timestamp, boolean, uuid, index } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
 import { timestamps } from './helpers'
 import { user } from './user'
 import { payment } from './payment'
 import { recurringPaymentsToTags } from './recurringPaymentsToTags'
+import { balance } from './balance'
 
 export const recurringIntervalEnum = pgEnum('RecurringInterval', ['weekly', 'monthly', 'yearly', 'daily'])
 
@@ -11,7 +12,7 @@ export const recurringPayment = pgTable(
 	'RecurringPayment',
 	{
 		id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
-		amount: integer('amount').notNull(),
+		amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }).notNull(),
 		note: text('note'),
 		interval: recurringIntervalEnum('interval').notNull(),
 		intervalCount: integer('intervalCount').notNull().default(1),
@@ -25,6 +26,7 @@ export const recurringPayment = pgTable(
 		// Rolling (true): each cycle re-anchors to the actual payment date — quota subs;
 		// pay early/late and the schedule follows (see reanchorRollingRule).
 		rolling: boolean('rolling').notNull().default(false),
+		balanceId: integer('balanceId').references(() => balance.id, { onDelete: 'set null' }),
 		...timestamps,
 		userId: uuid('userId')
 			.notNull()

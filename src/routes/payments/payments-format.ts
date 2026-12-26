@@ -8,6 +8,7 @@ export type Row = {
 	note: string | null
 	createdAt: string | Date
 	recurringPaymentId: number | null
+	balanceId: number | null
 	confirmed: boolean
 	tags: Tag[]
 }

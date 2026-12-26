@@ -14,6 +14,9 @@
 	import { MediaQuery } from 'svelte/reactivity'
 	import * as Kbd from '#lib/components/ui/kbd/index.js'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
+	import BalanceSelect from '#lib/components/balance-select.svelte'
+	import { getBalances } from '#lib/remote/balances.remote.js'
+	import { PersistedState } from 'runed'
 	import { formatMoney } from '#lib/utils/index.js'
 
 	const { onsaved }: { onsaved?: () => void } = $props()
@@ -39,6 +42,10 @@
 	})
 
 	const tags = $derived(await getTags())
+	const balances = $derived(await getBalances())
+
+	const lastUsedBalance = new PersistedState<number | null>('pp:last-used-balance', null)
+	const balanceId = $derived(balances.find((b) => b.id === lastUsedBalance.current)?.id ?? null)
 
 	const isPaymentComplete = (p: PaymentRow) => p.amount > 0 && p.date
 	const completeRows = $derived(paymentsForms.filter(isPaymentComplete))
@@ -99,7 +106,8 @@
 				note: pf.note,
 				tags: pf.tags,
 				date: pf.date.toDate(getLocalTimeZone())
-			}))
+			})),
+			balanceId
 		}).updates(getPayments())
 		paymentsForms.splice(0, paymentsForms.length, blankPayment())
 		for (const key in refs) refs[key as keyof typeof refs].splice(0, refs[key as keyof typeof refs].length, null)
@@ -161,7 +169,7 @@
 					bind:value={p.amount}
 					bind:this={refs.amount[index]}
 					placeholder="0"
-					step="1"
+					step="any"
 					min="0"
 					onkeydown={(e) => amountKeydown(e, index)}
 					class="col-[2] row-[2] w-full rounded-sm border border-transparent bg-muted px-2.5 py-2 text-right font-mono text-[13.5px] font-medium text-foreground hover:bg-muted md:col-auto md:row-auto md:bg-transparent"
@@ -205,7 +213,7 @@
 			</div>
 		{/each}
 
-		<div class="px-4 pb-4 pt-3 md:px-7">
+		<div class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 pt-3 md:px-7">
 			<Button
 				variant="secondary"
 				size="sm"
@@ -215,6 +223,11 @@
 				<PlusIcon class="size-3.5" />
 				Add Another Payment
 			</Button>
+			<BalanceSelect
+				bind:value={() => balanceId, (id) => (lastUsedBalance.current = id)}
+				label="Paid from"
+				class="flex-row items-center"
+			/>
 		</div>
 	</div>
 
