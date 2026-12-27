@@ -1,4 +1,5 @@
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, sql } from 'drizzle-orm'
+import { alias, unionAll } from 'drizzle-orm/pg-core'
 import { error } from '@sveltejs/kit'
 import { db } from '#lib/server/db/index.js'
 import { balance, earning, payment, transfer } from '#lib/server/db/schema/index.js'
@@ -59,4 +60,80 @@ export async function listBalances(userId: string) {
 			current: toCents(b.startingAmount + moneyIn - moneyOut)
 		}
 	})
+}
+
+type HistoryKind = 'payment' | 'earning' | 'transfer'
+
+/** Everything that touched a balance, newest first, with what was left in it after each entry. */
+export async function listBalanceHistory(balanceId: number, limit: number) {
+	const otherBalance = alias(balance, 'otherBalance')
+	const kindOf = (kind: HistoryKind) => sql<HistoryKind>`${sql.raw(`'${kind}'`)}::text`.as('kind')
+
+	const entries = unionAll(
+		db
+			.select({
+				kind: kindOf('payment'),
+				id: payment.id,
+				change: sql<number>`-${payment.amount}`.as('change'),
+				label: sql<string | null>`${payment.note}`.as('label'),
+				createdAt: payment.createdAt,
+				confirmed: payment.confirmed
+			})
+			.from(payment)
+			.where(eq(payment.balanceId, balanceId)),
+		db
+			.select({
+				kind: kindOf('earning'),
+				id: earning.id,
+				change: sql<number>`${earning.amount}`.as('change'),
+				label: sql<string | null>`${earning.note}`.as('label'),
+				createdAt: earning.createdAt,
+				confirmed: earning.confirmed
+			})
+			.from(earning)
+			.where(eq(earning.balanceId, balanceId)),
+		db
+			.select({
+				kind: kindOf('transfer'),
+				id: transfer.id,
+				change: sql<number>`-${transfer.amount}`.as('change'),
+				label: sql<string | null>`'To ' || coalesce(${otherBalance.name}, 'deleted balance')`.as('label'),
+				createdAt: transfer.createdAt,
+				confirmed: transfer.confirmed
+			})
+			.from(transfer)
+			.leftJoin(otherBalance, eq(otherBalance.id, transfer.toBalanceId))
+			.where(eq(transfer.fromBalanceId, balanceId)),
+		db
+			.select({
+				kind: kindOf('transfer'),
+				id: transfer.id,
+				change: sql<number>`${transfer.amount}`.as('change'),
+				label: sql<string | null>`'From ' || coalesce(${otherBalance.name}, 'deleted balance')`.as('label'),
+				createdAt: transfer.createdAt,
+				confirmed: transfer.confirmed
+			})
+			.from(transfer)
+			.leftJoin(otherBalance, eq(otherBalance.id, transfer.fromBalanceId))
+			.where(eq(transfer.toBalanceId, balanceId))
+	).as('entries')
+
+	const counted = sql<boolean>`${entries.createdAt} >= ${balance.startsAt}`
+	const rows = await db
+		.select({
+			kind: entries.kind,
+			id: entries.id,
+			change: sql<number>`${entries.change}::float8`,
+			label: entries.label,
+			createdAt: entries.createdAt,
+			confirmed: entries.confirmed,
+			counted,
+			left: sql<number>`(${balance.startingAmount} + coalesce(sum(${entries.change}) filter (where ${counted}) over (order by ${entries.createdAt}, ${entries.kind}, ${entries.id}), 0))::float8`
+		})
+		.from(entries)
+		.innerJoin(balance, eq(balance.id, balanceId))
+		.orderBy(desc(entries.createdAt), desc(entries.kind), desc(entries.id))
+		.limit(limit + 1)
+
+	return { entries: rows.slice(0, limit), hasMore: rows.length > limit }
 }

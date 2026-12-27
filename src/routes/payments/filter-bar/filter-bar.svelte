@@ -5,11 +5,13 @@
 	import { Button } from '#lib/components/ui/button/index.js'
 	import { getPaymentTagsFilterOptions } from '#lib/remote/payments.remote.js'
 	import { getTags } from '#lib/remote/tags.remote.js'
+	import { getBalances } from '#lib/remote/balances.remote.js'
 
 	import SearchIcon from '@lucide/svelte/icons/search'
 	import XIcon from '@lucide/svelte/icons/x'
 	import CalendarIcon from '@lucide/svelte/icons/calendar'
 	import WalletIcon from '@lucide/svelte/icons/wallet'
+	import LandmarkIcon from '@lucide/svelte/icons/landmark'
 	import TagIcon from '@lucide/svelte/icons/tag'
 	import RepeatIcon from '@lucide/svelte/icons/repeat'
 	import ArrowDownUpIcon from '@lucide/svelte/icons/arrow-down-up'
@@ -19,6 +21,7 @@
 	import FilterPill from './filter-pill.svelte'
 	import DateFilter, { dateRangeLabel } from './date-filter.svelte'
 	import AmountFilter, { amountRangeLabel } from './amount-filter.svelte'
+	import BalanceFilter, { balancesLabel } from './balance-filter.svelte'
 	import TagFilter from './tag-filter.svelte'
 	import TagToggle from './tag-toggle.svelte'
 	import { rankTags } from './tag-ranking'
@@ -26,6 +29,8 @@
 	let { filters }: { filters: PaymentFilters } = $props()
 
 	const tags = $derived(await getTags())
+	const balances = $derived(await getBalances())
+	const showBalanceFilter = $derived(balances.length > 0 || filters.isBalanceActive)
 	const { recentTags, biggestPayment } = $derived(await getPaymentTagsFilterOptions())
 	const rankedTags = $derived(rankTags(recentTags, tags, filters.tagIds))
 
@@ -123,6 +128,17 @@
 		>
 			<AmountFilter {filters} largestPayment={biggestPayment} />
 		</FilterPill>
+		{#if showBalanceFilter}
+			<FilterPill
+				icon={LandmarkIcon}
+				label={balancesLabel(filters.balanceIds, balances)}
+				active={filters.isBalanceActive}
+				onclear={filters.clearBalances}
+				contentClass="w-auto max-w-[320px] p-3"
+			>
+				<BalanceFilter {filters} {balances} />
+			</FilterPill>
+		{/if}
 		<FilterPill
 			icon={RepeatIcon}
 			label={statusLabel}
@@ -178,6 +194,12 @@
 					<span class="caption mb-2.5 block">Amount</span>
 					<AmountFilter {filters} largestPayment={biggestPayment} />
 				</section>
+				{#if showBalanceFilter}
+					<section>
+						<span class="caption mb-2.5 block">Balance</span>
+						<BalanceFilter {filters} {balances} />
+					</section>
+				{/if}
 				<section>
 					<span class="caption mb-2.5 block">Status</span>
 					{@render statusOptions()}

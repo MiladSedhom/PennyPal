@@ -9,6 +9,8 @@
 		getRecentEarnings,
 		getRecentTransfers
 	} from '#lib/remote/balances.remote.js'
+	import { resolve } from '$app/paths'
+	import PaymentsForm from '#lib/components/payments-form.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
 	import { dialogs } from '#lib/components/pp/confirm-dialog/index.js'
 	import { formatMoney } from '#lib/utils/index.js'
@@ -33,6 +35,8 @@
 	let openBalance = $state.raw<Balance | 'new' | null>(null)
 	let openEarning = $state.raw<Earning | { balanceId: number } | null>(null)
 	let openTransfer = $state.raw<Transfer | { fromBalanceId: number; toBalanceId: number } | null>(null)
+
+	let paymentsForm = $state<PaymentsForm>()
 
 	const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -147,14 +151,27 @@
 							<span>since {dateFormat.format(b.startsAt)}</span>
 						</div>
 					</div>
-					<Button
-						variant="secondary"
-						size="sm"
-						onclick={() => (openEarning = { balanceId: b.id })}
-						class="self-start rounded-full"
-					>
-						<PlusIcon class="size-3.5" /> Add earning
-					</Button>
+					<div class="flex flex-wrap gap-2">
+						<Button variant="secondary" size="sm" onclick={() => paymentsForm?.openFor(b.id)} class="rounded-full">
+							<PlusIcon class="size-3.5" /> Add payment
+						</Button>
+						<Button
+							variant="secondary"
+							size="sm"
+							onclick={() => (openEarning = { balanceId: b.id })}
+							class="rounded-full"
+						>
+							<PlusIcon class="size-3.5" /> Add earning
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							href={resolve('/balances/[id]', { id: String(b.id) })}
+							class="rounded-full text-muted-foreground"
+						>
+							History
+						</Button>
+					</div>
 				</li>
 			{/each}
 		</ul>
@@ -249,3 +266,4 @@
 <BalanceDialog balance={openBalance} onclose={() => (openBalance = null)} />
 <EarningDialog earning={openEarning} onclose={() => (openEarning = null)} />
 <TransferDialog transfer={openTransfer} onclose={() => (openTransfer = null)} />
+<PaymentsForm bind:this={paymentsForm} showTrigger={false} />

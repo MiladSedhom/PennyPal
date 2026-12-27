@@ -1,7 +1,7 @@
 import { command, query } from '$app/server'
 import { db } from '#lib/server/db/index.js'
 import { payment, paymentsToTags, tag } from '#lib/server/db/schema/index.js'
-import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
 import { getBalances } from '#lib/remote/balances.remote.js'
 import { reanchorRollingRule } from '#lib/server/recurring.js'
@@ -172,6 +172,8 @@ const pageArgsSchema = v.object({
 	dir: v.picklist(['asc', 'desc']),
 	search: v.string(),
 	tagIds: v.array(v.number()),
+	/** `null` matches payments without a balance. */
+	balanceIds: v.array(v.nullable(v.number())),
 	amountMin: v.nullable(v.number()),
 	amountMax: v.nullable(v.number()),
 	createdFrom: v.nullable(v.pipe(v.string(), v.isoTimestamp())),
@@ -204,6 +206,11 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 			.from(paymentsToTags)
 			.where(inArray(paymentsToTags.tagId, args.tagIds))
 		filters.push(inArray(payment.id, tagged))
+	}
+	if (args.balanceIds.length) {
+		const ids = args.balanceIds.filter((id) => id !== null)
+		const inBalances = inArray(payment.balanceId, ids)
+		filters.push(args.balanceIds.includes(null) ? or(inBalances, isNull(payment.balanceId))! : inBalances)
 	}
 	if (args.status !== 'all') filters.push(eq(payment.confirmed, args.status === 'confirmed'))
 	if (args.recurringOnly) filters.push(isNotNull(payment.recurringPaymentId))

@@ -19,7 +19,7 @@
 	import { PersistedState } from 'runed'
 	import { formatMoney } from '#lib/utils/index.js'
 
-	const { onsaved }: { onsaved?: () => void } = $props()
+	const { onsaved, showTrigger = true }: { onsaved?: () => void; showTrigger?: boolean } = $props()
 
 	let open = $state(false)
 	const isDesktop = new MediaQuery('min-width: 768px')
@@ -46,6 +46,11 @@
 
 	const lastUsedBalance = new PersistedState<number | null>('pp:last-used-balance', null)
 	const balanceId = $derived(balances.find((b) => b.id === lastUsedBalance.current)?.id ?? null)
+
+	export function openFor(paidFromId: number) {
+		lastUsedBalance.current = paidFromId
+		open = true
+	}
 
 	const isPaymentComplete = (p: PaymentRow) => p.amount > 0 && p.date
 	const completeRows = $derived(paymentsForms.filter(isPaymentComplete))
@@ -131,9 +136,11 @@
 	}}
 />
 
-<Button type="button" onclick={() => (open = true)}>
-	<PlusIcon size={15} /> Add Payments
-</Button>
+{#if showTrigger}
+	<Button type="button" onclick={() => (open = true)}>
+		<PlusIcon size={15} /> Add Payments
+	</Button>
+{/if}
 {#snippet body()}
 	<div
 		class="hidden items-center gap-3 border-b border-border bg-muted px-7 py-3 md:grid md:grid-cols-[32px_190px_130px_1.4fr_1fr_32px]"
