@@ -2,6 +2,7 @@
 	import ResponsiveDialog from '#lib/components/pp/responsive-dialog.svelte'
 	import * as Select from '#lib/components/ui/select/index.js'
 	import { Button } from '#lib/components/ui/button/index.js'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
 	import BalanceSelect from '#lib/components/balance-select.svelte'
@@ -55,7 +56,7 @@
 	const today = () => toCalendarDate(new Date())
 
 	// Writable deriveds: editable copies that reset whenever a different rule opens.
-	let amount = $derived(editing?.amount ?? 0)
+	let amount = $derived<number | null>(editing?.amount ?? null)
 	let note = $derived(editing?.note ?? '')
 	let selectedTags = $derived(editing?.tags.map((t) => t.id) ?? [])
 	let interval = $derived<RecurringInterval>(editing?.interval ?? 'monthly')
@@ -77,7 +78,7 @@
 	)
 	const unitLabel = $derived(intervalUnit(interval, intervalCount || 1))
 	const endDateInvalid = $derived(endDateAsDate !== null && endDateAsDate < schedule.startDate)
-	const canSave = $derived(amount > 0 && !intervalCountInvalid && !endDateInvalid)
+	const canSave = $derived(amount !== null && amount > 0 && !intervalCountInvalid && !endDateInvalid)
 
 	const preview = $derived.by(() => {
 		if (intervalCountInvalid) return []
@@ -103,7 +104,7 @@
 	let saving = $state(false)
 
 	async function save() {
-		if (!rule || !canSave) return
+		if (!rule || !canSave || amount === null) return
 		saving = true
 		try {
 			const payload = {
@@ -143,14 +144,7 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div class="flex flex-col gap-1.5">
 				<span class="caption">Amount</span>
-				<input
-					type="number"
-					bind:value={amount}
-					placeholder="0"
-					step="any"
-					min="0"
-					class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
-				/>
+				<AmountInput bind:value={amount} aria-label="Amount" />
 			</div>
 			<div class="flex flex-col gap-1.5">
 				<span class="caption">Starts</span>

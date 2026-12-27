@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ResponsiveDialog from '#lib/components/pp/responsive-dialog.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
 	import BalanceSelect from '#lib/components/balance-select.svelte'
@@ -32,7 +33,7 @@
 	} = $props()
 
 	// Writable deriveds: editable copies that reset whenever a different payment opens.
-	let amount = $derived(payment?.amount ?? 0)
+	let amount = $derived<number | null>(payment?.amount ?? null)
 	let note = $derived(payment?.note ?? '')
 	let selectedTags = $derived(payment?.tags.map((t) => t.id) ?? [])
 	let balanceId = $derived(payment?.balanceId ?? null)
@@ -44,7 +45,7 @@
 	let saving = $state(false)
 
 	async function save() {
-		if (!payment || !(amount > 0)) return
+		if (!payment || !amount || amount < 0) return
 		saving = true
 		try {
 			// Keep the original time of day so intra-day ordering survives edits that don't touch the date.
@@ -79,14 +80,7 @@
 			</div>
 			<div class="flex flex-col gap-1.5">
 				<span class="caption">Amount</span>
-				<input
-					type="number"
-					bind:value={amount}
-					placeholder="0"
-					step="any"
-					min="0"
-					class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
-				/>
+				<AmountInput bind:value={amount} aria-label="Amount" />
 			</div>
 		</div>
 
@@ -119,7 +113,7 @@
 			<Button
 				type="submit"
 				class="h-[36px] flex-1 gap-2 rounded-full bg-muted px-[18px] text-[13.5px] font-semibold text-foreground hover:bg-foreground/10 md:flex-none"
-				disabled={saving || !(amount > 0)}
+				disabled={saving || !amount || amount < 0}
 			>
 				{#if saving}
 					<LoaderCircleIcon size={15} class="animate-spin" />

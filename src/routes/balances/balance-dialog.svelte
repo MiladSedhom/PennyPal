@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ResponsiveDialog from '#lib/components/pp/responsive-dialog.svelte'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
 	import { createBalance, updateBalance } from '#lib/remote/balances.remote.js'
@@ -33,11 +34,11 @@
 	const toCents = (amount: number) => Math.round(amount * 100) / 100
 	const changeSinceStart = $derived(editing ? editing.moneyIn - editing.moneyOut : 0)
 
-	const canSave = $derived(name.trim() !== '' && typeof startingAmount === 'number')
+	const canSave = $derived(name.trim() !== '' && startingAmount !== null)
 	let saving = $state(false)
 
 	async function save() {
-		if (!balance || typeof startingAmount !== 'number' || !canSave) return
+		if (!balance || startingAmount === null || !canSave) return
 		saving = true
 		try {
 			const values = { name, startingAmount, startsAt: startDate.toDate(getLocalTimeZone()) }
@@ -85,13 +86,7 @@
 				</div>
 				<label class="flex flex-col gap-1.5">
 					<span class="caption">Starting amount (EGP)</span>
-					<input
-						type="number"
-						bind:value={startingAmount}
-						step="any"
-						placeholder="0"
-						class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
-					/>
+					<AmountInput bind:value={startingAmount} />
 				</label>
 			</div>
 			<span class="text-[12px] text-faint">
@@ -102,15 +97,11 @@
 		{#if savedStartDate && isSameDay(startDate, savedStartDate)}
 			<label class="flex flex-col gap-1.5">
 				<span class="caption">In it right now (EGP)</span>
-				<input
-					type="number"
+				<AmountInput
 					bind:value={
-						() => (typeof startingAmount === 'number' ? toCents(startingAmount + changeSinceStart) : null),
-						(current) => (startingAmount = typeof current === 'number' ? toCents(current - changeSinceStart) : null)
+						() => (startingAmount === null ? null : toCents(startingAmount + changeSinceStart)),
+						(current) => (startingAmount = current === null ? null : toCents(current - changeSinceStart))
 					}
-					step="any"
-					placeholder="0"
-					class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
 				/>
 				<span class="text-[12px] text-faint">
 					If this doesn't match the real amount, type the real one and the starting amount follows.

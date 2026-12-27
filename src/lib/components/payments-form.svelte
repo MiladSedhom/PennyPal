@@ -6,6 +6,7 @@
 	import PlusIcon from '@lucide/svelte/icons/plus'
 	import CheckIcon from '@lucide/svelte/icons/check'
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import { tick } from 'svelte'
 	import { type DateValue, getLocalTimeZone, today } from '@internationalized/date'
@@ -24,10 +25,10 @@
 	let open = $state(false)
 	const isDesktop = new MediaQuery('min-width: 768px')
 
-	type PaymentRow = { amount: number; tags: number[]; note: string; date: DateValue }
+	type PaymentRow = { amount: number | null; tags: number[]; note: string; date: DateValue }
 
 	const blankPayment = (): PaymentRow => ({
-		amount: 0,
+		amount: null,
 		tags: [],
 		note: '',
 		date: today(getLocalTimeZone())
@@ -52,7 +53,7 @@
 		open = true
 	}
 
-	const isPaymentComplete = (p: PaymentRow) => p.amount > 0 && p.date
+	const isPaymentComplete = (p: PaymentRow): p is PaymentRow & { amount: number } => p.amount !== null && p.amount > 0
 	const completeRows = $derived(paymentsForms.filter(isPaymentComplete))
 	const completeAmountTotal = $derived(completeRows.reduce((a, r) => a + r.amount, 0))
 
@@ -63,7 +64,7 @@
 
 	function addRow() {
 		const lastDate = paymentsForms.at(-1)?.date ?? today(getLocalTimeZone())
-		paymentsForms.push({ amount: 0, tags: [], note: '', date: lastDate })
+		paymentsForms.push({ amount: null, tags: [], note: '', date: lastDate })
 
 		for (const key in refs) refs[key as keyof typeof refs].push(null)
 
@@ -95,8 +96,8 @@
 	let rowAboutToDelete = $state<number | null>(null)
 
 	// Backspace on an empty amount marks the row, and a second press deletes it.
-	function amountKeydown(e: KeyboardEvent, index: number) {
-		const isEmpty = !paymentsForms[index].amount
+	function amountKeydown(e: KeyboardEvent & { currentTarget: HTMLInputElement }, index: number) {
+		const isEmpty = e.currentTarget.value === ''
 		if (e.key !== 'Backspace' || !isEmpty || index === 0) {
 			rowAboutToDelete = null
 			return
@@ -114,6 +115,8 @@
 
 	async function saveAllCompleted() {
 		if (createPayments.pending > 0 || completeRows.length === 0) return
+		const unfinishedAmount = refs.amount.find((input) => input?.ariaInvalid === 'true')
+		if (unfinishedAmount) return unfinishedAmount.focus()
 		await createPayments({
 			payments: completeRows.map((pf) => ({
 				amount: pf.amount,
@@ -191,16 +194,14 @@
 					title={p.date.toString()}
 				/>
 
-				<input
-					type="number"
+				<AmountInput
 					bind:value={p.amount}
-					bind:this={refs.amount[index]}
-					placeholder="0"
-					step="any"
-					min="0"
+					bind:ref={refs.amount[index]}
+					aria-label="Amount"
 					onkeydown={(e) => amountKeydown(e, index)}
 					onblur={() => (rowAboutToDelete = null)}
-					class="col-[2] row-[2] w-full rounded-sm border border-transparent bg-muted px-2.5 py-2 text-right font-mono text-[13.5px] font-medium text-foreground hover:bg-muted md:col-auto md:row-auto md:bg-transparent"
+					class="col-[2] row-[2] md:col-auto md:row-auto"
+					inputClass="rounded-sm px-2.5 md:bg-transparent"
 				/>
 
 				<div class="col-[3/5] row-[2] min-w-0 rounded-sm bg-muted md:col-auto md:row-auto md:bg-transparent">
