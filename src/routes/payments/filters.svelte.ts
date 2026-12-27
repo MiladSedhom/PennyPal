@@ -10,6 +10,8 @@ export type RecurringStatusFilter = 'all' | 'pending' | 'confirmed'
 type FilterSnapshot = {
 	search: string
 	tags: number[]
+	/** `null` stands for payments without a balance. */
+	balances: (number | null)[]
 	min: number | null
 	max: number | null
 	from: string | null
@@ -23,6 +25,7 @@ type FilterSnapshot = {
 const DEFAULTS: FilterSnapshot = {
 	search: '',
 	tags: [],
+	balances: [],
 	min: null,
 	max: null,
 	from: null,
@@ -43,6 +46,7 @@ const STORAGE_KEY = 'pp:payment-filters'
 export class PaymentFilters {
 	search = $state(DEFAULTS.search)
 	tagIds = $state<number[]>([...DEFAULTS.tags])
+	balanceIds = $state<(number | null)[]>([...DEFAULTS.balances])
 	amountMin = $state<number | null>(DEFAULTS.min)
 	amountMax = $state<number | null>(DEFAULTS.max)
 	dateRange = $state<DateRange>({ start: undefined, end: undefined })
@@ -86,12 +90,16 @@ export class PaymentFilters {
 	get isAmountActive(): boolean {
 		return this.amountMin != null || this.amountMax != null
 	}
+	get isBalanceActive(): boolean {
+		return this.balanceIds.length > 0
+	}
 	get isStatusActive(): boolean {
 		return this.status !== DEFAULTS.status || this.recurringOnly !== DEFAULTS.recurringOnly
 	}
 	get activeCount(): number {
 		return (
-			[this.isDateRangeActive, this.isAmountActive, this.isStatusActive].filter(Boolean).length + this.tagIds.length
+			[this.isDateRangeActive, this.isAmountActive, this.isBalanceActive, this.isStatusActive].filter(Boolean).length +
+			this.tagIds.length
 		)
 	}
 
@@ -110,6 +118,7 @@ export class PaymentFilters {
 		return {
 			search: this.search,
 			tags: this.tagIds,
+			balances: this.balanceIds,
 			min: this.amountMin,
 			max: this.amountMax,
 			from: this.dateRange.start?.toString() ?? null,
@@ -125,6 +134,7 @@ export class PaymentFilters {
 		const stored = this.#store.current
 		this.search = stored.search ?? DEFAULTS.search
 		this.tagIds = [...(stored.tags ?? DEFAULTS.tags)]
+		this.balanceIds = [...(stored.balances ?? DEFAULTS.balances)]
 		this.amountMin = stored.min ?? DEFAULTS.min
 		this.amountMax = stored.max ?? DEFAULTS.max
 		this.dateRange = {
@@ -139,6 +149,10 @@ export class PaymentFilters {
 
 	clearTags = () => {
 		this.tagIds = []
+	}
+
+	clearBalances = () => {
+		this.balanceIds = []
 	}
 
 	setAmount = (min: number | null, max: number | null) => {
@@ -163,6 +177,7 @@ export class PaymentFilters {
 		this.clearDateRange()
 		this.clearAmount()
 		this.clearTags()
+		this.clearBalances()
 		this.clearStatus()
 	}
 

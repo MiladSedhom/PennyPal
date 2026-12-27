@@ -5,12 +5,24 @@ import * as v from 'valibot'
 import { db } from '#lib/server/db/index.js'
 import { balance, earning, transfer } from '#lib/server/db/schema/index.js'
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
-import { listBalances, requireOwnBalance } from '#lib/server/balances.js'
+import { listBalanceHistory, listBalances, requireOwnBalance } from '#lib/server/balances.js'
 
 export const getBalances = query(async () => {
 	const user = await getLoggedInUser()
 
 	return listBalances(user.id)
+})
+
+const historySchema = v.object({
+	balanceId: v.pipe(v.number(), v.integer()),
+	limit: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10_000))
+})
+
+export const getBalanceHistory = query(historySchema, async ({ balanceId, limit }) => {
+	const user = await getLoggedInUser()
+	await requireOwnBalance(user.id, balanceId)
+
+	return listBalanceHistory(balanceId, limit)
 })
 
 const balanceName = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(255))

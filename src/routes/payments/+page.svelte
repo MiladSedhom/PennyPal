@@ -32,6 +32,7 @@
 		dir: filters.sortDir,
 		search: filters.debouncedSearch,
 		tagIds: filters.tagIds,
+		balanceIds: filters.balanceIds,
 		amountMin: filters.debouncedAmount.min,
 		amountMax: filters.debouncedAmount.max,
 		createdFrom: filters.createdFrom,
