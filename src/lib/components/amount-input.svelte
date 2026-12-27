@@ -121,7 +121,7 @@
 		type="text"
 		inputmode="decimal"
 		autocomplete="off"
-		placeholder="e.g. 15+20"
+		placeholder="2(15+3)"
 		value={text}
 		aria-invalid={invalid}
 		oninput={(e) => {
