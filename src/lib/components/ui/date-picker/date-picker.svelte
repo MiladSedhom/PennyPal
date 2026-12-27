@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CalendarIcon from '@lucide/svelte/icons/calendar'
 	import { type DateValue, DateFormatter, getLocalTimeZone } from '@internationalized/date'
+	import { mergeProps } from 'bits-ui'
 	import { cn } from '#lib/utils/index.js'
 	import { Button, type ButtonProps } from '#lib/components/ui/button/index.js'
 	import { Calendar } from '#lib/components/ui/calendar/index.js'
@@ -25,8 +26,7 @@
 		{#snippet child({ props })}
 			<Button
 				variant="outline"
-				{...restProps}
-				{...props}
+				{...mergeProps(restProps, props)}
 				class={cn('w-[280px] justify-start text-start font-normal ', !value && 'text-muted-foreground ', className)}
 			>
 				<CalendarIcon class="me-2 size-4" />

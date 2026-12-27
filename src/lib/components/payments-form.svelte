@@ -92,21 +92,26 @@
 		}
 	}
 
+	// Holding Backspace to clear a field stops there instead of running on into the previous one.
+	function stepBack(e: KeyboardEvent, previous: HTMLElement | null) {
+		e.preventDefault()
+		if (!e.repeat) previous?.focus()
+	}
+
 	function noteKeydown(e: KeyboardEvent, index: number, hasTrailingButton: boolean) {
 		if (!hasTrailingButton) addRowOnTab(e, index)
-		// Backspace on an empty note steps focus back to the tags field.
-		if (e.key === 'Backspace' && paymentsForms[index].note === '') {
-			e.preventDefault()
-			refs.tags[index]?.focus()
-		}
+		if (e.key === 'Backspace' && paymentsForms[index].note === '') stepBack(e, refs.tags[index])
+	}
+
+	function amountKeydown(e: KeyboardEvent & { currentTarget: HTMLInputElement }, index: number) {
+		if (e.key === 'Backspace' && e.currentTarget.value === '') stepBack(e, refs.date[index])
 	}
 
 	let rowAboutToDelete = $state<number | null>(null)
 
-	// Backspace on an empty amount marks the row, and a second press deletes it.
-	function amountKeydown(e: KeyboardEvent & { currentTarget: HTMLInputElement }, index: number) {
-		const isEmpty = e.currentTarget.value === ''
-		if (e.key !== 'Backspace' || !isEmpty || index === 0) {
+	// Backspace on the date marks the row, and a second press deletes it.
+	function dateKeydown(e: KeyboardEvent, index: number) {
+		if (e.key !== 'Backspace' || index === 0) {
 			rowAboutToDelete = null
 			return
 		}
@@ -116,9 +121,8 @@
 			rowAboutToDelete = index
 			return
 		}
-		rowAboutToDelete = null
+		refs.note[index - 1]?.focus()
 		removeRow(index)
-		queueMicrotask(() => refs.amount[index - 1]?.focus())
 	}
 
 	async function saveAllCompleted() {
@@ -201,6 +205,8 @@
 					bind:ref={refs.date[index]}
 					class="col-[2/4] row-[1] w-full rounded-sm! border-transparent bg-muted! px-2.5! hover:bg-muted! md:bg-transparent! md:col-auto md:row-auto"
 					title={p.date.toString()}
+					onkeydown={(e) => dateKeydown(e, index)}
+					onblur={() => (rowAboutToDelete = null)}
 				/>
 
 				<AmountInput
@@ -209,7 +215,6 @@
 					{currency}
 					aria-label="Amount"
 					onkeydown={(e) => amountKeydown(e, index)}
-					onblur={() => (rowAboutToDelete = null)}
 					class="col-[2] row-[2] md:col-auto md:row-auto"
 					inputClass="rounded-sm px-2.5 md:bg-transparent"
 				/>
@@ -221,7 +226,7 @@
 						bind:trigger={refs.tags[index]}
 						triggerProps={{
 							onkeydown: (e) => {
-								if (e.key === 'Backspace') refs.amount[index]?.focus()
+								if (e.key === 'Backspace') stepBack(e, refs.amount[index])
 							}
 						}}
 					/>
