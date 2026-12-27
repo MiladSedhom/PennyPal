@@ -9,7 +9,7 @@
 	import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
-	import { tick } from 'svelte'
+	import { settled } from 'svelte'
 	import { type DateValue, getLocalTimeZone, today } from '@internationalized/date'
 	import * as Dialog from '#lib/components/ui/dialog/index.js'
 	import * as Drawer from '#lib/components/ui/drawer/index.js'
@@ -66,7 +66,7 @@
 	const completeAmountTotal = $derived(completeRows.reduce((a, r) => a + r.amount, 0))
 
 	async function focusDate(index: number) {
-		await tick()
+		await settled()
 		refs.date[index]?.focus()
 	}
 
