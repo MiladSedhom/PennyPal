@@ -25,9 +25,9 @@
 		{#snippet child({ props })}
 			<Button
 				variant="outline"
-				class={cn('w-[280px] justify-start text-start font-normal ', !value && 'text-muted-foreground ', className)}
 				{...restProps}
 				{...props}
+				class={cn('w-[280px] justify-start text-start font-normal ', !value && 'text-muted-foreground ', className)}
 			>
 				<CalendarIcon class="me-2 size-4" />
 				{value ? df.format(value.toDate(getLocalTimeZone())) : 'Select a date'}
