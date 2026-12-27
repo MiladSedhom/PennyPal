@@ -92,15 +92,24 @@
 		}
 	}
 
-	// Backspace on an empty amount deletes the whole row
+	let rowAboutToDelete = $state<number | null>(null)
+
+	// Backspace on an empty amount marks the row, and a second press deletes it.
 	function amountKeydown(e: KeyboardEvent, index: number) {
-		if (e.key === 'Backspace' && (!paymentsForms[index].amount || paymentsForms[index].amount === 0)) {
-			if (index === 0) return // never delete the first row
-			e.preventDefault()
-			const prev = index - 1
-			removeRow(index)
-			queueMicrotask(() => refs.amount[prev]?.focus())
+		const isEmpty = !paymentsForms[index].amount
+		if (e.key !== 'Backspace' || !isEmpty || index === 0) {
+			rowAboutToDelete = null
+			return
 		}
+		e.preventDefault()
+		if (e.repeat) return
+		if (rowAboutToDelete !== index) {
+			rowAboutToDelete = index
+			return
+		}
+		rowAboutToDelete = null
+		removeRow(index)
+		queueMicrotask(() => refs.amount[index - 1]?.focus())
 	}
 
 	async function saveAllCompleted() {
@@ -156,8 +165,19 @@
 	<div class="min-h-0 overflow-y-auto md:h-[35vh] md:max-h-[55vh]">
 		{#each paymentsForms as p, index (index)}
 			<div
-				class="grid grid-cols-[24px_1fr_1fr_32px] items-center gap-2 border-b border-border px-4 py-3 md:grid-cols-[32px_190px_130px_1.4fr_1fr_32px] md:gap-3 md:px-7 md:py-2"
+				class={[
+					'relative grid grid-cols-[24px_1fr_1fr_32px] items-center gap-2 border-b border-border px-4 py-3 transition-colors md:grid-cols-[32px_190px_130px_1.4fr_1fr_32px] md:gap-3 md:px-7 md:py-2',
+					rowAboutToDelete === index && 'bg-destructive/10'
+				]}
 			>
+				{#if rowAboutToDelete === index}
+					<span
+						role="status"
+						class="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-1/2 rounded-full bg-destructive px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-white"
+					>
+						Press ⌫ again to delete this row
+					</span>
+				{/if}
 				<span
 					class="col-[1] row-[1] text-center font-mono text-[11px] tracking-[0.04em] text-faint md:col-auto md:row-auto"
 				>
@@ -179,6 +199,7 @@
 					step="any"
 					min="0"
 					onkeydown={(e) => amountKeydown(e, index)}
+					onblur={() => (rowAboutToDelete = null)}
 					class="col-[2] row-[2] w-full rounded-sm border border-transparent bg-muted px-2.5 py-2 text-right font-mono text-[13.5px] font-medium text-foreground hover:bg-muted md:col-auto md:row-auto md:bg-transparent"
 				/>
 
