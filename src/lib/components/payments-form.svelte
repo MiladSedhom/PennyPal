@@ -168,7 +168,7 @@
 {/if}
 {#snippet body()}
 	<div
-		class="hidden items-center gap-3 border-b border-border bg-muted px-7 py-3 md:grid md:grid-cols-[32px_190px_130px_1.4fr_1fr_32px]"
+		class="hidden items-center gap-3 border-b border-border bg-muted px-7 py-3 md:grid md:grid-cols-[32px_190px_170px_1.4fr_1fr_32px]"
 	>
 		<span></span>
 		<span class="font-mono text-xs font-semibold uppercase tracking-[0.04em] text-faint text-center">Date</span>
@@ -182,7 +182,7 @@
 		{#each paymentsForms as p, index (index)}
 			<div
 				class={[
-					'relative grid grid-cols-[24px_1fr_1fr_32px] items-center gap-2 border-b border-border px-4 py-3 transition-colors md:grid-cols-[32px_190px_130px_1.4fr_1fr_32px] md:gap-3 md:px-7 md:py-2',
+					'relative grid grid-cols-[24px_1fr_1fr_32px] items-center gap-2 border-b border-border px-4 py-3 transition-colors md:grid-cols-[32px_190px_170px_1.4fr_1fr_32px] md:gap-3 md:px-7 md:py-2',
 					rowAboutToDelete === index && 'bg-destructive/10'
 				]}
 			>

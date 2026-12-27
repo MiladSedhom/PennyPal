@@ -99,6 +99,7 @@
 	<td>
 		<AmountInput
 			bind:value={amount}
+			savesOnBlur
 			onblur={saveAmount}
 			onkeydown={moveBetweenRows}
 			aria-label="Amount"

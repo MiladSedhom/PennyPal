@@ -12,6 +12,7 @@
 		inputClass,
 		currency = MAIN_CURRENCY,
 		decimals = 2,
+		savesOnBlur = false,
 		onkeydown,
 		onblur,
 		...inputProps
@@ -21,6 +22,8 @@
 		inputClass?: string
 		currency?: Currency
 		decimals?: number
+		/** Leaving the field saves it, so the typed math gives way to its result. */
+		savesOnBlur?: boolean
 	} = $props()
 
 	const OPERATORS = ['+', '−', '×', '÷'] as const
@@ -69,7 +72,7 @@
 
 	function finishEditing() {
 		focused = false
-		if (!invalid) draft = null
+		if (!invalid && (savesOnBlur || !isExpression)) draft = null
 	}
 
 	function insert(symbol: string) {
@@ -91,20 +94,23 @@
 			bind:this={highlight}
 			aria-hidden="true"
 			class={cn(
-				'pointer-events-none absolute inset-0 overflow-hidden rounded-[10px] border border-transparent px-3 py-2 text-right font-mono text-[13.5px] font-medium whitespace-pre',
+				'pointer-events-none absolute inset-0 flex overflow-hidden rounded-[10px] border border-transparent px-3 py-2 text-right font-mono text-[13.5px] font-medium whitespace-pre',
 				inputClass,
 				'bg-transparent hover:bg-transparent md:bg-transparent'
 			)}
 		>
-			{#each text.split(SYMBOLS) as part, i (i)}<span
-					class={invalid
-						? 'text-destructive'
-						: part === '(' || part === ')'
-							? 'text-faint'
-							: SYMBOLS.test(part)
-								? 'text-primary'
-								: 'text-foreground'}>{part}</span
-				>{/each}
+			<span class={['ml-auto', focused ? 'shrink-0' : 'min-w-0 truncate']}
+				>{#each text.split(SYMBOLS) as part, i (i)}<span
+						class={invalid
+							? 'text-destructive'
+							: part === '(' || part === ')'
+								? 'text-faint'
+								: SYMBOLS.test(part)
+									? 'text-primary'
+									: 'text-foreground'}>{part}</span
+					>{/each}</span
+			>
+			{#if !focused && !invalid}<span class="shrink-0 pl-1.5 text-faint">= {value}</span>{/if}
 		</div>
 	{/if}
 
@@ -114,7 +120,7 @@
 		type="text"
 		inputmode="decimal"
 		autocomplete="off"
-		placeholder="0"
+		placeholder="e.g. 15+20"
 		value={text}
 		aria-invalid={invalid}
 		oninput={(e) => {
