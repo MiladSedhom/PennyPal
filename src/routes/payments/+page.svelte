@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { watch } from 'runed'
+	import { onMount } from 'svelte'
+	import { PersistedState, watch } from 'runed'
 	import {
 		getPaymentsPage,
 		getPaymentTagsFilterOptions,
@@ -21,15 +22,21 @@
 	import { formatRowDate, type Row } from './payments-format'
 	import PaymentsFilterBar from './filter-bar/filter-bar.svelte'
 	import PaymentsTable from './payments-table.svelte'
+	import CardsView from './cards-view.svelte'
+	import SheetView from './sheet-view.svelte'
+	import CalendarView from './calendar-view.svelte'
+	import PaginationBar from './pagination-bar.svelte'
+	import ViewSwitcher, { type View } from './view-switcher.svelte'
 
 	const filters = new PaymentFilters()
 	let pagination = $state<PaginationState>({ pageIndex: 0, pageSize: 25 })
 
-	const args = $derived({
-		page: pagination.pageIndex,
-		pageSize: pagination.pageSize,
-		sort: filters.sortKey,
-		dir: filters.sortDir,
+	const savedView = new PersistedState<View>('pp:payments-view', 'list')
+	let view = $state<View>('list')
+	onMount(() => (view = savedView.current))
+	let calendar = $state<ReturnType<typeof CalendarView>>()
+
+	const matching = $derived({
 		search: filters.debouncedSearch,
 		tagIds: filters.tagIds,
 		balanceIds: filters.balanceIds,
@@ -39,6 +46,13 @@
 		createdBefore: filters.createdBefore,
 		status: filters.status,
 		recurringOnly: filters.recurringOnly
+	})
+	const args = $derived({
+		...matching,
+		page: pagination.pageIndex,
+		pageSize: pagination.pageSize,
+		sort: filters.sortKey,
+		dir: filters.sortDir
 	})
 
 	const pageData = $derived(await getPaymentsPage(args))
@@ -58,6 +72,7 @@
 	function refreshPayments() {
 		getPaymentsPage(args).refresh()
 		getPaymentTagsFilterOptions().refresh()
+		calendar?.refresh()
 	}
 
 	async function confirmRow(r: Row) {
@@ -108,17 +123,43 @@
 	</div>
 
 	<div class="mb-4">
-		<PaymentsFilterBar {filters} />
+		<PaymentsFilterBar {filters} showDateAndSort={view !== 'calendar'} />
 	</div>
 
-	<PaymentsTable
-		{filters}
-		{pageData}
-		bind:pagination
-		onedit={(r) => (editing = r)}
-		ondelete={confirmDelete}
-		onconfirm={confirmRow}
-	/>
+	<ViewSwitcher bind:view={() => view, (next) => (view = savedView.current = next)} />
+
+	{#if view === 'calendar'}
+		<CalendarView
+			bind:this={calendar}
+			filters={matching}
+			onedit={(r) => (editing = r)}
+			ondelete={confirmDelete}
+			onconfirm={confirmRow}
+		/>
+	{:else}
+		<div class="overflow-hidden rounded-card border border-border bg-card">
+			{#if view === 'list'}
+				<PaymentsTable
+					{filters}
+					rows={pageData.rows}
+					onedit={(r) => (editing = r)}
+					ondelete={confirmDelete}
+					onconfirm={confirmRow}
+				/>
+			{:else if view === 'cards'}
+				<CardsView rows={pageData.rows} onedit={(r) => (editing = r)} ondelete={confirmDelete} onconfirm={confirmRow} />
+			{:else}
+				<SheetView
+					rows={pageData.rows}
+					{tags}
+					onsaved={refreshPayments}
+					ondelete={confirmDelete}
+					onconfirm={confirmRow}
+				/>
+			{/if}
+			<PaginationBar bind:pagination total={pageData.total} sum={pageData.sum} />
+		</div>
+	{/if}
 </div>
 
 <PaymentEditDialog payment={editing} {tags} onclose={() => (editing = null)} onsaved={refreshPayments} />

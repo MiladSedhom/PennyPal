@@ -84,18 +84,19 @@ export const createPayments = command(paymentsSchema, async ({ payments, balance
 	getBalances().refresh()
 })
 
+/** Fields that are left out keep their value. */
 const paymentUpdateSchema = v.object({
 	id: v.number(),
-	amount: v.pipe(v.number(), v.minValue(0)),
-	note: v.string(),
-	tags: v.array(v.number()),
-	date: v.date(),
-	balanceId: v.nullable(v.number())
+	amount: v.optional(v.pipe(v.number(), v.minValue(0))),
+	note: v.optional(v.string()),
+	tags: v.optional(v.array(v.number())),
+	date: v.optional(v.date()),
+	balanceId: v.optional(v.nullable(v.number()))
 })
 
 export const updatePayment = command(paymentUpdateSchema, async ({ id, amount, note, tags, date, balanceId }) => {
 	const user = await getLoggedInUser()
-	await requireOwnBalance(user.id, balanceId)
+	if (balanceId !== undefined) await requireOwnBalance(user.id, balanceId)
 
 	let recurringId: number | null = null
 	await db.transaction(async (tx) => {
@@ -107,6 +108,7 @@ export const updatePayment = command(paymentUpdateSchema, async ({ id, amount, n
 		if (!updated) return
 		recurringId = updated.recurringPaymentId
 
+		if (!tags) return
 		await tx.delete(paymentsToTags).where(eq(paymentsToTags.paymentId, id))
 		if (tags.length > 0) {
 			await tx.insert(paymentsToTags).values(tags.map((tagId) => ({ paymentId: id, tagId })))
@@ -165,11 +167,7 @@ export const deletePayment = command(v.number(), async (id) => {
 	getBalances().refresh()
 })
 
-const pageArgsSchema = v.object({
-	page: v.pipe(v.number(), v.integer(), v.minValue(0)),
-	pageSize: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(200)),
-	sort: v.picklist(['date', 'amount']),
-	dir: v.picklist(['asc', 'desc']),
+const paymentFiltersSchema = v.object({
 	search: v.string(),
 	tagIds: v.array(v.number()),
 	/** `null` matches payments without a balance. */
@@ -182,10 +180,16 @@ const pageArgsSchema = v.object({
 	recurringOnly: v.boolean()
 })
 
-export const getPaymentsPage = query(pageArgsSchema, async (args) => {
-	const user = await getLoggedInUser()
+const pageArgsSchema = v.object({
+	...paymentFiltersSchema.entries,
+	page: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	pageSize: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(200)),
+	sort: v.picklist(['date', 'amount']),
+	dir: v.picklist(['asc', 'desc'])
+})
 
-	const filters = [eq(payment.userId, user.id)]
+function matching(userId: string, args: v.InferOutput<typeof paymentFiltersSchema>) {
+	const filters = [eq(payment.userId, userId)]
 
 	if (args.amountMin != null) filters.push(gte(payment.amount, args.amountMin))
 	if (args.amountMax != null) filters.push(lte(payment.amount, args.amountMax))
@@ -215,7 +219,21 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 	if (args.status !== 'all') filters.push(eq(payment.confirmed, args.status === 'confirmed'))
 	if (args.recurringOnly) filters.push(isNotNull(payment.recurringPaymentId))
 
-	const where = and(...filters)
+	return and(...filters)
+}
+
+/** Only the date and amount of every match, for totals per day in the viewer's own timezone. */
+export const getPaymentAmounts = query(paymentFiltersSchema, async (args) => {
+	const user = await getLoggedInUser()
+	return db
+		.select({ createdAt: payment.createdAt, amount: payment.amount })
+		.from(payment)
+		.where(matching(user.id, args))
+})
+
+export const getPaymentsPage = query(pageArgsSchema, async (args) => {
+	const user = await getLoggedInUser()
+	const where = matching(user.id, args)
 
 	const orderCol = args.sort === 'amount' ? payment.amount : payment.createdAt
 	const orderBy = args.dir === 'asc' ? asc(orderCol) : desc(orderCol)

@@ -22,14 +22,14 @@ const monthDayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: '
 const rowDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
 /** Local calendar day for a date, as `YYYY-MM-DD`. */
-function toIsoDay(d: string | Date): string {
+export function toIsoDay(d: string | Date): string {
 	const dt = new Date(d)
 	const tz = dt.getTimezoneOffset() * 60000
 	return new Date(dt.getTime() - tz).toISOString().slice(0, 10)
 }
 
 /** Day-divider label, e.g. `Today · Jun 18`, `Yesterday · Jun 17`, `Tuesday · Jun 16`. */
-function formatDayHeader(iso: string): string {
+export function formatDayHeader(iso: string): string {
 	const d = new Date(iso + 'T00:00:00')
 	const today = new Date()
 	today.setHours(0, 0, 0, 0)

@@ -6,7 +6,8 @@
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
 	import BalanceSelect from '#lib/components/balance-select.svelte'
 	import { updatePayment } from '#lib/remote/payments.remote.js'
-	import { CalendarDate, getLocalTimeZone } from '@internationalized/date'
+	import { moveToDay } from '#lib/utils/move-to-day.js'
+	import { CalendarDate } from '@internationalized/date'
 	import CheckIcon from '@lucide/svelte/icons/check'
 	import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
 
@@ -48,11 +49,14 @@
 		if (!payment || !amount || amount < 0) return
 		saving = true
 		try {
-			// Keep the original time of day so intra-day ordering survives edits that don't touch the date.
-			const orig = new Date(payment.createdAt)
-			const next = date.toDate(getLocalTimeZone())
-			next.setHours(orig.getHours(), orig.getMinutes(), orig.getSeconds(), orig.getMilliseconds())
-			await updatePayment({ id: payment.id, amount, note, tags: selectedTags, date: next, balanceId })
+			await updatePayment({
+				id: payment.id,
+				amount,
+				note,
+				tags: selectedTags,
+				date: moveToDay(payment.createdAt, date),
+				balanceId
+			})
 			onsaved?.()
 			onclose()
 		} finally {

@@ -26,7 +26,16 @@
 	import TagToggle from './tag-toggle.svelte'
 	import { rankTags } from './tag-ranking'
 
-	let { filters }: { filters: PaymentFilters } = $props()
+	let {
+		filters,
+		showDateAndSort = true
+	}: {
+		filters: PaymentFilters
+		/** The calendar picks its own month and order. */
+		showDateAndSort?: boolean
+	} = $props()
+
+	const activeCount = $derived(filters.activeCount - (!showDateAndSort && filters.isDateRangeActive ? 1 : 0))
 
 	const tags = $derived(await getTags())
 	const balances = $derived(await getBalances())
@@ -110,15 +119,17 @@
 	</div>
 
 	<div class="hidden md:contents">
-		<FilterPill
-			icon={CalendarIcon}
-			label={dateRangeLabel(filters.dateRange)}
-			active={filters.isDateRangeActive}
-			onclear={filters.clearDateRange}
-			contentClass="w-auto p-2"
-		>
-			<DateFilter {filters} months={2} />
-		</FilterPill>
+		{#if showDateAndSort}
+			<FilterPill
+				icon={CalendarIcon}
+				label={dateRangeLabel(filters.dateRange)}
+				active={filters.isDateRangeActive}
+				onclear={filters.clearDateRange}
+				contentClass="w-auto p-2"
+			>
+				<DateFilter {filters} months={2} />
+			</FilterPill>
+		{/if}
 		<FilterPill
 			icon={WalletIcon}
 			label={amountRangeLabel(filters.amountRange)}
@@ -148,9 +159,11 @@
 		>
 			{@render statusOptions()}
 		</FilterPill>
-		<FilterPill icon={ArrowDownUpIcon} label="Sort: {sortLabel}" active contentClass="w-auto p-3">
-			{@render sortOptions()}
-		</FilterPill>
+		{#if showDateAndSort}
+			<FilterPill icon={ArrowDownUpIcon} label="Sort: {sortLabel}" active contentClass="w-auto p-3">
+				{@render sortOptions()}
+			</FilterPill>
+		{/if}
 	</div>
 
 	<Drawer.Root>
@@ -162,16 +175,16 @@
 					size="sm"
 					class={[
 						'rounded-full text-[12.5px] font-semibold md:hidden',
-						filters.activeCount > 0 ? 'text-foreground' : 'text-muted-foreground'
+						activeCount > 0 ? 'text-foreground' : 'text-muted-foreground'
 					]}
 				>
 					<SlidersHorizontalIcon class="size-3.5" />
 					Filters
-					{#if filters.activeCount > 0}
+					{#if activeCount > 0}
 						<span
 							class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground [text-box:trim-both_cap_alphabetic]"
 						>
-							{filters.activeCount}
+							{activeCount}
 						</span>
 					{/if}
 				</Button>
@@ -182,14 +195,16 @@
 				<Drawer.Title>Filters</Drawer.Title>
 			</Drawer.Header>
 			<div class="flex min-h-0 flex-col gap-6 overflow-y-auto px-4 pb-2">
-				<section>
-					<span class="caption mb-2.5 block">Sort by</span>
-					{@render sortOptions()}
-				</section>
-				<section data-vaul-no-drag>
-					<span class="caption mb-2.5 block">Date</span>
-					<DateFilter {filters} calendarClass="mx-auto w-fit p-0 [--cell-size:--spacing(11)]" />
-				</section>
+				{#if showDateAndSort}
+					<section>
+						<span class="caption mb-2.5 block">Sort by</span>
+						{@render sortOptions()}
+					</section>
+					<section data-vaul-no-drag>
+						<span class="caption mb-2.5 block">Date</span>
+						<DateFilter {filters} calendarClass="mx-auto w-fit p-0 [--cell-size:--spacing(11)]" />
+					</section>
+				{/if}
 				<section data-vaul-no-drag>
 					<span class="caption mb-2.5 block">Amount</span>
 					<AmountFilter {filters} largestPayment={biggestPayment} />
