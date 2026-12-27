@@ -2,6 +2,7 @@ import { command, query } from '$app/server'
 import { db } from '#lib/server/db/index.js'
 import { payment, paymentsToTags, tag } from '#lib/server/db/schema/index.js'
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import type { Currency } from '#lib/currencies.js'
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
 import { getBalances } from '#lib/remote/balances.remote.js'
 import { reanchorRollingRule } from '#lib/server/recurring.js'
@@ -244,6 +245,53 @@ export const getPaymentAmounts = query(paymentFiltersSchema, async (args) => {
 		.where(matching(user.id, args))
 })
 
+const withTagsAndCurrency = {
+	paymentsToTags: { with: { tag: true } },
+	balance: { columns: { currency: true } }
+} as const
+
+type PaymentWithTags = typeof payment.$inferSelect & {
+	paymentsToTags: { tag: typeof tag.$inferSelect }[]
+	balance: { currency: Currency } | null
+}
+
+const toRow = (p: PaymentWithTags) => ({
+	id: p.id,
+	amount: p.amount,
+	foreign: p.foreignAmount !== null && p.balance ? { amount: p.foreignAmount, currency: p.balance.currency } : null,
+	note: p.note,
+	createdAt: p.createdAt,
+	recurringPaymentId: p.recurringPaymentId,
+	balanceId: p.balanceId,
+	confirmed: p.confirmed,
+	tags: p.paymentsToTags.map((ptt) => ({
+		id: ptt.tag.id,
+		name: ptt.tag.name,
+		color: ptt.tag.color,
+		icon: ptt.tag.icon
+	}))
+})
+
+const spendingRangeSchema = v.object({
+	from: v.pipe(v.string(), v.isoTimestamp()),
+	before: v.pipe(v.string(), v.isoTimestamp())
+})
+
+/** Every payment in the range, newest first. */
+export const getSpending = query(spendingRangeSchema, async ({ from, before }) => {
+	const user = await getLoggedInUser()
+	const rows = await db.query.payment.findMany({
+		where: and(
+			eq(payment.userId, user.id),
+			gte(payment.createdAt, new Date(from)),
+			lt(payment.createdAt, new Date(before))
+		),
+		orderBy: desc(payment.createdAt),
+		with: withTagsAndCurrency
+	})
+	return rows.map(toRow)
+})
+
 export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 	const user = await getLoggedInUser()
 	const where = matching(user.id, args)
@@ -256,7 +304,7 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 		orderBy,
 		limit: args.pageSize,
 		offset: args.page * args.pageSize,
-		with: { paymentsToTags: { with: { tag: true } }, balance: { columns: { currency: true } } }
+		with: withTagsAndCurrency
 	})
 
 	const [{ sum, total }] = await db
@@ -265,22 +313,7 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 		.where(where)
 
 	return {
-		rows: rows.map((p) => ({
-			id: p.id,
-			amount: p.amount,
-			foreign: p.foreignAmount !== null && p.balance ? { amount: p.foreignAmount, currency: p.balance.currency } : null,
-			note: p.note,
-			createdAt: p.createdAt,
-			recurringPaymentId: p.recurringPaymentId,
-			balanceId: p.balanceId,
-			confirmed: p.confirmed,
-			tags: p.paymentsToTags.map((ptt) => ({
-				id: ptt.tag.id,
-				name: ptt.tag.name,
-				color: ptt.tag.color,
-				icon: ptt.tag.icon
-			}))
-		})),
+		rows: rows.map(toRow),
 		sum: sum,
 		total: total
 	}

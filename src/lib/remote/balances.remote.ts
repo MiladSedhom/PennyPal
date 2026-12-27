@@ -1,5 +1,5 @@
 import { command, query } from '$app/server'
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import * as v from 'valibot'
 import { db } from '#lib/server/db/index.js'
@@ -91,6 +91,26 @@ export const getRecentEarnings = query(async () => {
 		.where(eq(earning.userId, user.id))
 		.orderBy(desc(earning.createdAt), desc(earning.id))
 		.limit(100)
+})
+
+const earnedRangeSchema = v.object({
+	from: v.pipe(v.string(), v.isoTimestamp()),
+	before: v.pipe(v.string(), v.isoTimestamp())
+})
+
+/** One total per currency. */
+export const getEarned = query(earnedRangeSchema, async ({ from, before }) => {
+	const user = await getLoggedInUser()
+
+	return db
+		.select({ currency: balance.currency, amount: sql<number>`sum(${earning.amount})::float8` })
+		.from(earning)
+		.innerJoin(balance, eq(balance.id, earning.balanceId))
+		.where(
+			and(eq(earning.userId, user.id), gte(earning.createdAt, new Date(from)), lt(earning.createdAt, new Date(before)))
+		)
+		.groupBy(balance.currency)
+		.orderBy(balance.currency)
 })
 
 const earningFields = {

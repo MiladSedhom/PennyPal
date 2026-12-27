@@ -163,6 +163,8 @@
 
 	--color-faint: var(--bits-ui-muted-text);
 	--color-warn: var(--warn);
+	/* A darker --primary that keeps 3:1 contrast on both backgrounds. */
+	--color-chart: #14a866;
 
 	--color-kit-blue: var(--bits-ui-blue);
 	--color-kit-violet: var(--bits-ui-violet);
