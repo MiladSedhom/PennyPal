@@ -10,11 +10,13 @@
 
 	let {
 		earning,
-		onclose
+		onclose,
+		onsaved
 	}: {
 		/** An earning to edit, the balance to add a new one to, or null when closed. */
 		earning: Earning | { balanceId: number } | null
 		onclose: () => void
+		onsaved?: () => void
 	} = $props()
 
 	const editing = $derived(earning && 'id' in earning ? earning : null)
@@ -37,6 +39,7 @@
 			if (editing) await updateEarning({ id: editing.id, ...values })
 			else await createEarning(values)
 			onclose()
+			onsaved?.()
 		} finally {
 			saving = false
 		}

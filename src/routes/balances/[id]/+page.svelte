@@ -2,9 +2,12 @@
 	import { page } from '$app/state'
 	import { resolve } from '$app/paths'
 	import { getBalanceHistory, getBalances } from '#lib/remote/balances.remote.js'
+	import PaymentsForm from '#lib/components/payments-form.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
 	import { formatMoney } from '#lib/utils/index.js'
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left'
+	import PlusIcon from '@lucide/svelte/icons/plus'
+	import EarningDialog from '../earning-dialog.svelte'
 
 	const PAGE_SIZE = 50
 
@@ -17,6 +20,11 @@
 	const countedEntries = $derived(entries.filter((e) => e.counted))
 	const earlierEntries = $derived(entries.filter((e) => !e.counted))
 	const reachedStart = $derived(!hasMore || earlierEntries.length > 0)
+
+	let paymentsForm = $state<PaymentsForm>()
+	let addingEarning = $state(false)
+
+	const refreshHistory = () => getBalanceHistory({ balanceId, limit }).refresh()
 
 	type Entry = (typeof entries)[number]
 
@@ -69,6 +77,15 @@
 			</div>
 		</div>
 
+		<div class="mb-4 flex flex-wrap gap-2">
+			<Button variant="secondary" size="sm" onclick={() => paymentsForm?.openFor(balanceId)} class="rounded-full">
+				<PlusIcon class="size-3.5" /> Add payment
+			</Button>
+			<Button variant="secondary" size="sm" onclick={() => (addingEarning = true)} class="rounded-full">
+				<PlusIcon class="size-3.5" /> Add earning
+			</Button>
+		</div>
+
 		<ul class="m-0 list-none overflow-hidden rounded-card border bg-card p-0 [&>li:first-child]:border-t-0">
 			{#each countedEntries as e (`${e.kind}-${e.id}`)}
 				{@render entryRow(e)}
@@ -94,3 +111,10 @@
 		{/if}
 	</div>
 {/if}
+
+<PaymentsForm bind:this={paymentsForm} showTrigger={false} onsaved={refreshHistory} />
+<EarningDialog
+	earning={addingEarning ? { balanceId } : null}
+	onclose={() => (addingEarning = false)}
+	onsaved={refreshHistory}
+/>
