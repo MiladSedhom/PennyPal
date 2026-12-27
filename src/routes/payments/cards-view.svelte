@@ -28,6 +28,11 @@
 					<div class="text-lg font-semibold tabular-nums">{formatMoney(row.amount)}</div>
 					<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
 						{formatRowDate(row.createdAt)}
+						{#if row.foreign}
+							<span class="text-xs font-normal text-muted-foreground tabular-nums">
+								{formatMoney(row.foreign.amount, row.foreign.currency)}
+							</span>
+						{/if}
 						{#if row.recurringPaymentId}
 							<RepeatIcon class="size-3" aria-label="Created by a recurring payment" />
 						{/if}

@@ -123,7 +123,14 @@
 						{@const r = item.row}
 						<Table.Row class="group border-border {r.confirmed ? '' : 'bg-warn/5 hover:bg-warn/10'}">
 							<Table.Cell class="px-6 py-4 text-base font-semibold tabular-nums">
-								{formatMoney(r.amount)}
+								<span class="flex flex-col">
+									{formatMoney(r.amount)}
+									{#if r.foreign}
+										<span class="text-xs font-normal text-muted-foreground tabular-nums">
+											{formatMoney(r.foreign.amount, r.foreign.currency)}
+										</span>
+									{/if}
+								</span>
 							</Table.Cell>
 							{#if filters.sortKey === 'amount'}
 								<Table.Cell class="px-6 py-4 text-sm text-muted-foreground tabular-nums">

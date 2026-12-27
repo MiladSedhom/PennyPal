@@ -153,6 +153,7 @@
 					rows={pageData.rows}
 					{tags}
 					onsaved={refreshPayments}
+					onedit={(r) => (editing = r)}
 					ondelete={confirmDelete}
 					onconfirm={confirmRow}
 				/>

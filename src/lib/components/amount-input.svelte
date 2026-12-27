@@ -2,6 +2,7 @@
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import { getBalances } from '#lib/remote/balances.remote.js'
 	import { loadCalculator, parseNumber, type Calculate } from '#lib/calculator.js'
+	import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 	import { cn, formatMoney } from '#lib/utils/index.js'
 
 	let {
@@ -9,6 +10,8 @@
 		ref = $bindable(null),
 		class: className,
 		inputClass,
+		currency = MAIN_CURRENCY,
+		decimals = 2,
 		onkeydown,
 		onblur,
 		...inputProps
@@ -16,6 +19,8 @@
 		value?: number | null
 		ref?: HTMLInputElement | null
 		inputClass?: string
+		currency?: Currency
+		decimals?: number
 	} = $props()
 
 	const OPERATORS = ['+', '−', '×', '÷'] as const
@@ -39,6 +44,7 @@
 		const typedNumber = text.match(/[\d.]{2,}$/)?.[0]
 		if (!focused || !caretAtEnd || !typedNumber) return []
 		return balances
+			.filter((b) => b.currency === currency)
 			.map((b) => ({ id: b.id, name: b.name, amount: b.current, digits: String(b.current) }))
 			.filter((b) => b.amount > 0 && b.digits.startsWith(typedNumber) && b.digits !== typedNumber)
 			.map((b) => ({ ...b, completed: text.slice(0, -typedNumber.length) + b.digits }))
@@ -46,7 +52,7 @@
 	})
 
 	function amountOf(typed: string): number | null {
-		return parseNumber(typed) ?? calculate?.(typed) ?? null
+		return parseNumber(typed, decimals) ?? calculate?.(typed, decimals) ?? null
 	}
 
 	function type(typed: string) {
@@ -146,7 +152,7 @@
 		>
 			{#if isExpression}
 				<output class="px-2 py-1 text-right font-mono font-semibold tabular-nums">
-					{value === null ? 'Not finished' : `= ${formatMoney(value)}`}
+					{value === null ? 'Not finished' : `= ${formatMoney(value, currency)}`}
 				</output>
 			{/if}
 			{#each suggestions as s, i (s.id)}
@@ -158,7 +164,7 @@
 					class="flex items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted"
 				>
 					<span class="min-w-0 flex-1 truncate text-muted-foreground">{s.name}</span>
-					<span class="font-mono font-semibold tabular-nums">{formatMoney(s.amount)}</span>
+					<span class="font-mono font-semibold tabular-nums">{formatMoney(s.amount, currency)}</span>
 					{#if i === 0}<kbd class="text-faint pointer-coarse:hidden">→</kbd>{/if}
 				</button>
 			{/each}

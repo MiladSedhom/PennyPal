@@ -4,7 +4,8 @@
 	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
-	import { createEarning, updateEarning } from '#lib/remote/balances.remote.js'
+	import { createEarning, getBalances, updateEarning } from '#lib/remote/balances.remote.js'
+	import { MAIN_CURRENCY } from '#lib/currencies.js'
 	import { fromDate, getLocalTimeZone, now, toCalendarDate, type DateValue } from '@internationalized/date'
 
 	type Earning = { id: number; amount: number; note: string | null; createdAt: Date; balanceId: number }
@@ -29,6 +30,7 @@
 		toCalendarDate(editing ? fromDate(editing.createdAt, getLocalTimeZone()) : now(getLocalTimeZone()))
 	)
 
+	const currency = $derived((await getBalances()).find((b) => b.id === balanceId)?.currency ?? MAIN_CURRENCY)
 	const canSave = $derived(amount !== null && amount >= 0.01 && balanceId !== null)
 	let saving = $state(false)
 
@@ -70,8 +72,8 @@
 				/>
 			</div>
 			<label class="flex flex-col gap-1.5">
-				<span class="caption">Amount (EGP)</span>
-				<AmountInput bind:value={amount} />
+				<span class="caption">Amount ({currency})</span>
+				<AmountInput bind:value={amount} {currency} />
 			</label>
 		</div>
 

@@ -10,6 +10,8 @@ export const transfer = pgTable(
 	{
 		id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
 		amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+		// In the receiving balance's currency. Equal to `amount` when both sides share one.
+		receivedAmount: numeric('receivedAmount', { precision: 12, scale: 2, mode: 'number' }).notNull(),
 		confirmed: boolean('confirmed').notNull().default(true),
 		fromBalanceId: integer('fromBalanceId').references(() => balance.id, { onDelete: 'set null' }),
 		toBalanceId: integer('toBalanceId').references(() => balance.id, { onDelete: 'set null' }),

@@ -115,6 +115,7 @@ export async function catchUpRecurringPayments(userId: string, opts?: { force?: 
 					.insert(payment)
 					.values({
 						amount: rule.amount,
+						foreignAmount: rule.foreignAmount,
 						note: rule.note,
 						createdAt: dueDate,
 						recurringPaymentId: rule.id,
@@ -157,6 +158,7 @@ export async function catchUpRecurringPayments(userId: string, opts?: { force?: 
 					.values(
 						owed.map((date) => ({
 							amount: rule.amount,
+							foreignAmount: rule.foreignAmount,
 							note: rule.note,
 							createdAt: date,
 							recurringPaymentId: rule.id,

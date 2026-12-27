@@ -1,10 +1,15 @@
 // Pure formatting + grouping helpers for the payments table.
 
+import type { Currency } from '#lib/currencies.js'
+
 export type Tag = { id: number; name: string; color: string; icon: string }
 
 export type Row = {
 	id: number
+	/** In the main currency. */
 	amount: number
+	/** What left the balance, when it holds another currency. */
+	foreign: { amount: number; currency: Currency } | null
 	note: string | null
 	createdAt: string | Date
 	recurringPaymentId: number | null

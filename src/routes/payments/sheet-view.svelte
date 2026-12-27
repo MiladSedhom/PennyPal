@@ -11,6 +11,7 @@
 		rows: Row[]
 		tags: Tag[]
 		onsaved: () => void
+		onedit: (row: Row) => void
 		ondelete: (row: Row) => void
 		onconfirm: (row: Row) => void
 	} = $props()
@@ -28,7 +29,7 @@
 					class="border-b border-border text-left font-mono text-xs font-semibold tracking-[0.04em] text-faint uppercase"
 				>
 					<th class="w-[170px] px-3 py-3">Date</th>
-					<th class="w-[120px] px-3 py-3 text-right">Amount</th>
+					<th class="w-[120px] px-3 py-3 text-right">EGP</th>
 					<th class="px-3 py-3">Tags</th>
 					<th class="px-3 py-3">Note</th>
 					{#if balances.length > 0}<th class="w-[130px] px-3 py-3">Paid from</th>{/if}

@@ -46,10 +46,10 @@
 		</div>
 		<div class="shrink-0 text-right tabular-nums">
 			<div class={['text-base font-semibold', e.change > 0 && 'text-primary']}>
-				{e.change > 0 ? '+' : '−'}{formatMoney(Math.abs(e.change))}
+				{e.change > 0 ? '+' : '−'}{formatMoney(Math.abs(e.change), balance?.currency)}
 			</div>
 			<div class="text-[13px] text-muted-foreground">
-				{e.counted ? `${formatMoney(e.left)} left` : 'not counted'}
+				{e.counted ? `${formatMoney(e.left, balance?.currency)} left` : 'not counted'}
 			</div>
 		</div>
 	</li>
@@ -73,7 +73,7 @@
 					balance.current < 0 && 'text-destructive'
 				]}
 			>
-				{formatMoney(balance.current)}
+				{formatMoney(balance.current, balance.currency)}
 			</div>
 		</div>
 
@@ -96,7 +96,9 @@
 						<div class="text-[14.5px] font-medium">Starting amount</div>
 						<div class="text-[13px] text-muted-foreground">{dateFormat.format(balance.startsAt)}</div>
 					</div>
-					<div class="shrink-0 text-base font-semibold tabular-nums">{formatMoney(balance.startingAmount)}</div>
+					<div class="shrink-0 text-base font-semibold tabular-nums">
+						{formatMoney(balance.startingAmount, balance.currency)}
+					</div>
 				</li>
 			{/if}
 			{#each earlierEntries as e (`${e.kind}-${e.id}`)}

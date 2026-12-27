@@ -13,6 +13,11 @@
 	<div class="flex min-w-0 flex-1 flex-col gap-2">
 		<div class="flex items-baseline gap-2">
 			<span class="text-base font-semibold tabular-nums">{formatMoney(row.amount)}</span>
+			{#if row.foreign}
+				<span class="text-xs font-normal text-muted-foreground tabular-nums">
+					{formatMoney(row.foreign.amount, row.foreign.currency)}
+				</span>
+			{/if}
 			{#if row.recurringPaymentId}
 				<RepeatIcon
 					class="size-3 shrink-0 self-center text-muted-foreground"

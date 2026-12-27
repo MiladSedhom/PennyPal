@@ -5,7 +5,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
 import { getBalances } from '#lib/remote/balances.remote.js'
 import { reanchorRollingRule } from '#lib/server/recurring.js'
-import { requireOwnBalance } from '#lib/server/balances.js'
+import { foreignAmountFor, requireOwnBalance } from '#lib/server/balances.js'
 import * as v from 'valibot'
 
 export const getPayments = query(async () => {
@@ -43,6 +43,7 @@ const paymentsSchema = v.object({
 	payments: v.array(
 		v.object({
 			amount: v.pipe(v.number(), v.minValue(0)),
+			foreignAmount: v.nullable(v.pipe(v.number(), v.minValue(0.01))),
 			note: v.string(),
 			tags: v.array(v.number()),
 			date: v.date()
@@ -53,7 +54,7 @@ const paymentsSchema = v.object({
 
 export const createPayments = command(paymentsSchema, async ({ payments, balanceId }) => {
 	const user = await getLoggedInUser()
-	await requireOwnBalance(user.id, balanceId)
+	const currency = await requireOwnBalance(user.id, balanceId)
 
 	await db.transaction(async (tx) => {
 		const insertedPayments = await tx
@@ -61,6 +62,7 @@ export const createPayments = command(paymentsSchema, async ({ payments, balance
 			.values(
 				payments.map((p) => ({
 					amount: p.amount,
+					foreignAmount: foreignAmountFor(currency, p.foreignAmount),
 					note: p.note,
 					createdAt: p.date,
 					balanceId,
@@ -84,43 +86,50 @@ export const createPayments = command(paymentsSchema, async ({ payments, balance
 	getBalances().refresh()
 })
 
-/** Fields that are left out keep their value. */
+/** Fields that are left out keep their value. `foreignAmount` belongs to `balanceId` and is only read with it. */
 const paymentUpdateSchema = v.object({
 	id: v.number(),
 	amount: v.optional(v.pipe(v.number(), v.minValue(0))),
 	note: v.optional(v.string()),
 	tags: v.optional(v.array(v.number())),
 	date: v.optional(v.date()),
-	balanceId: v.optional(v.nullable(v.number()))
+	balanceId: v.optional(v.nullable(v.number())),
+	foreignAmount: v.optional(v.nullable(v.pipe(v.number(), v.minValue(0.01))))
 })
 
-export const updatePayment = command(paymentUpdateSchema, async ({ id, amount, note, tags, date, balanceId }) => {
-	const user = await getLoggedInUser()
-	if (balanceId !== undefined) await requireOwnBalance(user.id, balanceId)
+export const updatePayment = command(
+	paymentUpdateSchema,
+	async ({ id, amount, note, tags, date, balanceId, ...rest }) => {
+		const user = await getLoggedInUser()
+		const foreignAmount =
+			balanceId === undefined
+				? undefined
+				: foreignAmountFor(await requireOwnBalance(user.id, balanceId), rest.foreignAmount)
 
-	let recurringId: number | null = null
-	await db.transaction(async (tx) => {
-		const [updated] = await tx
-			.update(payment)
-			.set({ amount, note, createdAt: date, balanceId })
-			.where(and(eq(payment.id, id), eq(payment.userId, user.id)))
-			.returning({ id: payment.id, recurringPaymentId: payment.recurringPaymentId })
-		if (!updated) return
-		recurringId = updated.recurringPaymentId
+		let recurringId: number | null = null
+		await db.transaction(async (tx) => {
+			const [updated] = await tx
+				.update(payment)
+				.set({ amount, foreignAmount, note, createdAt: date, balanceId })
+				.where(and(eq(payment.id, id), eq(payment.userId, user.id)))
+				.returning({ id: payment.id, recurringPaymentId: payment.recurringPaymentId })
+			if (!updated) return
+			recurringId = updated.recurringPaymentId
 
-		if (!tags) return
-		await tx.delete(paymentsToTags).where(eq(paymentsToTags.paymentId, id))
-		if (tags.length > 0) {
-			await tx.insert(paymentsToTags).values(tags.map((tagId) => ({ paymentId: id, tagId })))
-		}
-	})
+			if (!tags) return
+			await tx.delete(paymentsToTags).where(eq(paymentsToTags.paymentId, id))
+			if (tags.length > 0) {
+				await tx.insert(paymentsToTags).values(tags.map((tagId) => ({ paymentId: id, tagId })))
+			}
+		})
 
-	// Editing a rolling rule's payment date moves its cycle (no-op for fixed rules).
-	if (recurringId != null) await reanchorRollingRule(recurringId)
+		// Editing a rolling rule's payment date moves its cycle (no-op for fixed rules).
+		if (recurringId != null) await reanchorRollingRule(recurringId)
 
-	getPayments().refresh()
-	getBalances().refresh()
-})
+		getPayments().refresh()
+		getBalances().refresh()
+	}
+)
 
 export const confirmPayment = command(v.number(), async (id) => {
 	const user = await getLoggedInUser()
@@ -243,7 +252,7 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 		orderBy,
 		limit: args.pageSize,
 		offset: args.page * args.pageSize,
-		with: { paymentsToTags: { with: { tag: true } } }
+		with: { paymentsToTags: { with: { tag: true } }, balance: { columns: { currency: true } } }
 	})
 
 	const [{ sum, total }] = await db
@@ -255,6 +264,7 @@ export const getPaymentsPage = query(pageArgsSchema, async (args) => {
 		rows: rows.map((p) => ({
 			id: p.id,
 			amount: p.amount,
+			foreign: p.foreignAmount !== null && p.balance ? { amount: p.foreignAmount, currency: p.balance.currency } : null,
 			note: p.note,
 			createdAt: p.createdAt,
 			recurringPaymentId: p.recurringPaymentId,

@@ -6,6 +6,7 @@
 	import PlusIcon from '@lucide/svelte/icons/plus'
 	import CheckIcon from '@lucide/svelte/icons/check'
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle'
+	import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import { tick } from 'svelte'
@@ -46,7 +47,13 @@
 	const balances = $derived(await getBalances())
 
 	const lastUsedBalance = new PersistedState<number | null>('pp:last-used-balance', null)
-	const balanceId = $derived(balances.find((b) => b.id === lastUsedBalance.current)?.id ?? null)
+	const paidFrom = $derived(balances.find((b) => b.id === lastUsedBalance.current))
+	const balanceId = $derived(paidFrom?.id ?? null)
+	const currency = $derived(paidFrom?.currency ?? MAIN_CURRENCY)
+
+	const lastRates = new PersistedState<Partial<Record<Currency, number | null>>>('pp:exchange-rates', {})
+	const rate = $derived(currency === MAIN_CURRENCY ? 1 : (lastRates.current[currency] ?? null))
+	const inMainCurrency = (amount: number) => Math.round(amount * (rate ?? 0) * 100) / 100
 
 	export function openFor(paidFromId: number) {
 		lastUsedBalance.current = paidFromId
@@ -55,6 +62,7 @@
 
 	const isPaymentComplete = (p: PaymentRow): p is PaymentRow & { amount: number } => p.amount !== null && p.amount > 0
 	const completeRows = $derived(paymentsForms.filter(isPaymentComplete))
+	const canSave = $derived(completeRows.length > 0 && rate !== null && rate > 0)
 	const completeAmountTotal = $derived(completeRows.reduce((a, r) => a + r.amount, 0))
 
 	async function focusDate(index: number) {
@@ -114,12 +122,13 @@
 	}
 
 	async function saveAllCompleted() {
-		if (createPayments.pending > 0 || completeRows.length === 0) return
+		if (createPayments.pending > 0 || !canSave) return
 		const unfinishedAmount = refs.amount.find((input) => input?.ariaInvalid === 'true')
 		if (unfinishedAmount) return unfinishedAmount.focus()
 		await createPayments({
 			payments: completeRows.map((pf) => ({
-				amount: pf.amount,
+				amount: inMainCurrency(pf.amount),
+				foreignAmount: currency === MAIN_CURRENCY ? null : pf.amount,
 				note: pf.note,
 				tags: pf.tags,
 				date: pf.date.toDate(getLocalTimeZone())
@@ -197,6 +206,7 @@
 				<AmountInput
 					bind:value={p.amount}
 					bind:ref={refs.amount[index]}
+					{currency}
 					aria-label="Amount"
 					onkeydown={(e) => amountKeydown(e, index)}
 					onblur={() => (rowAboutToDelete = null)}
@@ -257,6 +267,19 @@
 				label="Paid from"
 				class="flex-row items-center"
 			/>
+			{#if currency !== MAIN_CURRENCY}
+				<label class="flex items-center gap-2">
+					<span class="caption">1 {currency} in EGP</span>
+					<AmountInput
+						bind:value={() => rate, (value) => (lastRates.current = { ...lastRates.current, [currency]: value })}
+						decimals={4}
+						class="w-28"
+					/>
+				</label>
+				<span class="text-[13px] text-muted-foreground tabular-nums">
+					{rate ? `= ${formatMoney(inMainCurrency(completeAmountTotal))}` : 'Needed to save'}
+				</span>
+			{/if}
 		</div>
 	</div>
 
@@ -267,7 +290,7 @@
 		>
 			<div class="flex items-baseline gap-2">
 				<span class="font-display text-[22px] font-bold tracking-[-0.02em] text-background">
-					{formatMoney(completeAmountTotal)}
+					{formatMoney(completeAmountTotal, currency)}
 				</span>
 				<span class="hidden text-[13px] text-background/60 sm:inline">
 					{completeRows.length} payment{completeRows.length === 1 ? '' : 's'} ready to be saved
@@ -284,7 +307,7 @@
 			<Button
 				type="button"
 				class="h-[36px] gap-2 rounded-full px-[18px] text-[13.5px] font-semibold"
-				disabled={completeRows.length === 0 || createPayments.pending > 0}
+				disabled={!canSave || createPayments.pending > 0}
 				onclick={saveAllCompleted}
 			>
 				{#if createPayments.pending > 0}

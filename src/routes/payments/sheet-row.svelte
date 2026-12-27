@@ -4,6 +4,7 @@
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
+	import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 	import { updatePayment } from '#lib/remote/payments.remote.js'
 	import { moveToDay } from '#lib/utils/move-to-day.js'
 	import CheckIcon from '@lucide/svelte/icons/check'
@@ -17,13 +18,15 @@
 		tags,
 		balances,
 		onsaved,
+		onedit,
 		ondelete,
 		onconfirm
 	}: {
 		row: Row
 		tags: Tag[]
-		balances: { id: number; name: string }[]
+		balances: { id: number; name: string; currency: Currency }[]
 		onsaved: () => void
+		onedit: (row: Row) => void
 		ondelete: (row: Row) => void
 		onconfirm: (row: Row) => void
 	} = $props()
@@ -49,6 +52,14 @@
 		} finally {
 			saving -= 1
 		}
+	}
+
+	function pickBalance(select: HTMLSelectElement) {
+		const picked = balances.find((b) => String(b.id) === select.value)
+		if (!picked || picked.currency === MAIN_CURRENCY) return save({ balanceId: picked?.id ?? null })
+		// Another currency needs a second amount, which only the edit dialog asks for.
+		select.value = String(row.balanceId ?? '')
+		onedit({ ...row, balanceId: picked.id, foreign: null })
 	}
 
 	// Enter and the up/down arrows move within a column, like a spreadsheet.
@@ -122,7 +133,7 @@
 		<td>
 			<select
 				value={row.balanceId ?? ''}
-				onchange={(e) => save({ balanceId: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })}
+				onchange={(e) => pickBalance(e.currentTarget)}
 				aria-label="Paid from"
 				class="w-full border border-transparent bg-transparent px-2 py-2 text-foreground"
 			>

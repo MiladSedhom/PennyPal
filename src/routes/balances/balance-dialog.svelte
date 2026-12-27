@@ -1,5 +1,7 @@
 <script lang="ts">
 	import ResponsiveDialog from '#lib/components/pp/responsive-dialog.svelte'
+	import * as Select from '#lib/components/ui/select/index.js'
+	import { CURRENCIES, MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
@@ -9,6 +11,7 @@
 	type Balance = {
 		id: number
 		name: string
+		currency: Currency
 		startingAmount: number
 		startsAt: Date
 		moneyIn: number
@@ -27,6 +30,8 @@
 	const editing = $derived(balance !== null && balance !== 'new' ? balance : null)
 
 	let name = $derived(editing?.name ?? '')
+	let currency = $derived<Currency>(editing?.currency ?? MAIN_CURRENCY)
+	const currencyNames = new Intl.DisplayNames('en', { type: 'currency' })
 	let startingAmount = $derived<number | null>(editing?.startingAmount ?? null)
 	const savedStartDate = $derived(editing && toCalendarDate(fromDate(editing.startsAt, getLocalTimeZone())))
 	let startDate = $derived<DateValue>(savedStartDate ?? today(getLocalTimeZone()))
@@ -43,7 +48,7 @@
 		try {
 			const values = { name, startingAmount, startsAt: startDate.toDate(getLocalTimeZone()) }
 			if (editing) await updateBalance({ id: editing.id, ...values })
-			else await createBalance(values)
+			else await createBalance({ ...values, currency })
 			onclose()
 		} finally {
 			saving = false
@@ -74,6 +79,26 @@
 			/>
 		</label>
 
+		{#if !editing}
+			<div class="flex flex-col gap-1.5">
+				<span class="caption">Currency</span>
+				<Select.Root type="single" bind:value={currency}>
+					<Select.Trigger
+						aria-label="Currency"
+						class="w-full rounded-[10px] border-transparent bg-muted text-[13.5px] font-medium"
+					>
+						{currency} · {currencyNames.of(currency)}
+					</Select.Trigger>
+					<Select.Content class="max-h-72 rounded-xl border-none bg-card shadow-xl">
+						{#each CURRENCIES as code (code)}
+							<Select.Item value={code} label="{code} · {currencyNames.of(code)}" />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				<span class="text-[12px] text-faint">You can't change this later.</span>
+			</div>
+		{/if}
+
 		<div class="flex flex-col gap-1.5">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="flex flex-col gap-1.5">
@@ -85,8 +110,8 @@
 					/>
 				</div>
 				<label class="flex flex-col gap-1.5">
-					<span class="caption">Starting amount (EGP)</span>
-					<AmountInput bind:value={startingAmount} />
+					<span class="caption">Starting amount ({currency})</span>
+					<AmountInput bind:value={startingAmount} {currency} />
 				</label>
 			</div>
 			<span class="text-[12px] text-faint">
@@ -96,8 +121,9 @@
 
 		{#if savedStartDate && isSameDay(startDate, savedStartDate)}
 			<label class="flex flex-col gap-1.5">
-				<span class="caption">In it right now (EGP)</span>
+				<span class="caption">In it right now ({currency})</span>
 				<AmountInput
+					{currency}
 					bind:value={
 						() => (startingAmount === null ? null : toCents(startingAmount + changeSinceStart)),
 						(current) => (startingAmount = current === null ? null : toCents(current - changeSinceStart))

@@ -5,6 +5,9 @@
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
 	import BalanceSelect from '#lib/components/balance-select.svelte'
+	import ForeignAmountField from '#lib/components/foreign-amount-field.svelte'
+	import { getBalances } from '#lib/remote/balances.remote.js'
+	import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 	import { updatePayment } from '#lib/remote/payments.remote.js'
 	import { moveToDay } from '#lib/utils/move-to-day.js'
 	import { CalendarDate } from '@internationalized/date'
@@ -15,6 +18,7 @@
 	type PaymentRow = {
 		id: number
 		amount: number
+		foreign: { amount: number; currency: Currency } | null
 		note: string | null
 		createdAt: string | Date
 		balanceId: number | null
@@ -38,6 +42,10 @@
 	let note = $derived(payment?.note ?? '')
 	let selectedTags = $derived(payment?.tags.map((t) => t.id) ?? [])
 	let balanceId = $derived(payment?.balanceId ?? null)
+	let foreignAmount = $derived<number | null>(payment?.foreign?.amount ?? null)
+	const balances = $derived(await getBalances())
+	const currency = $derived(balances.find((b) => b.id === balanceId)?.currency ?? MAIN_CURRENCY)
+	const missingForeignAmount = $derived(currency !== MAIN_CURRENCY && !foreignAmount)
 	let date = $derived.by(() => {
 		const d = payment ? new Date(payment.createdAt) : new Date()
 		return new CalendarDate(d.getFullYear(), d.getMonth() + 1, d.getDate())
@@ -46,7 +54,7 @@
 	let saving = $state(false)
 
 	async function save() {
-		if (!payment || !amount || amount < 0) return
+		if (!payment || !amount || amount < 0 || missingForeignAmount) return
 		saving = true
 		try {
 			await updatePayment({
@@ -55,7 +63,8 @@
 				note,
 				tags: selectedTags,
 				date: moveToDay(payment.createdAt, date),
-				balanceId
+				balanceId,
+				foreignAmount
 			})
 			onsaved?.()
 			onclose()
@@ -83,7 +92,7 @@
 				/>
 			</div>
 			<div class="flex flex-col gap-1.5">
-				<span class="caption">Amount</span>
+				<span class="caption">Amount (EGP)</span>
 				<AmountInput bind:value={amount} aria-label="Amount" />
 			</div>
 		</div>
@@ -105,6 +114,7 @@
 		</div>
 
 		<BalanceSelect bind:value={balanceId} label="Paid from" />
+		<ForeignAmountField bind:value={foreignAmount} {currency} {amount} />
 
 		<div class="mt-1 flex gap-2 md:justify-end">
 			<button
@@ -117,7 +127,7 @@
 			<Button
 				type="submit"
 				class="h-[36px] flex-1 gap-2 rounded-full bg-muted px-[18px] text-[13.5px] font-semibold text-foreground hover:bg-foreground/10 md:flex-none"
-				disabled={saving || !amount || amount < 0}
+				disabled={saving || !amount || amount < 0 || missingForeignAmount}
 			>
 				{#if saving}
 					<LoaderCircleIcon size={15} class="animate-spin" />

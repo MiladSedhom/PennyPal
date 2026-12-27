@@ -52,7 +52,7 @@
 	function confirmDeleteEarning(e: Earning) {
 		dialogs.danger(() => deleteEarning(e.id), {
 			title: 'Delete this earning?',
-			message: `${formatMoney(e.amount)} on ${dateFormat.format(e.createdAt)}${e.note ? ` — “${e.note}”` : ''}. This can't be undone.`,
+			message: `${formatMoney(e.amount, e.currency)} on ${dateFormat.format(e.createdAt)}${e.note ? ` — “${e.note}”` : ''}. This can't be undone.`,
 			confirmText: 'Delete earning'
 		})
 	}
@@ -60,10 +60,16 @@
 	const transferRoute = (t: Transfer) =>
 		`${t.fromBalanceName ?? 'Deleted balance'} to ${t.toBalanceName ?? 'Deleted balance'}`
 
+	function transferAmounts(t: Transfer) {
+		const sent = t.fromCurrency && formatMoney(t.amount, t.fromCurrency)
+		const received = t.toCurrency && formatMoney(t.receivedAmount, t.toCurrency)
+		return sent && received && sent !== received ? `${sent} → ${received}` : (sent ?? received)
+	}
+
 	function confirmDeleteTransfer(t: Transfer) {
 		dialogs.danger(() => deleteTransfer(t.id), {
 			title: 'Delete this transfer?',
-			message: `${formatMoney(t.amount)}, ${transferRoute(t)}, on ${dateFormat.format(t.createdAt)}. This can't be undone.`,
+			message: `${transferAmounts(t)}, ${transferRoute(t)}, on ${dateFormat.format(t.createdAt)}. This can't be undone.`,
 			confirmText: 'Delete transfer'
 		})
 	}
@@ -143,11 +149,11 @@
 								b.current < 0 && 'text-destructive'
 							]}
 						>
-							{formatMoney(b.current)}
+							{formatMoney(b.current, b.currency)}
 						</div>
 						<div class="mt-2.5 flex flex-wrap gap-x-3 text-[12.5px] tabular-nums text-muted-foreground">
-							<span>{formatMoney(b.moneyIn)} in</span>
-							<span>{formatMoney(b.moneyOut)} out</span>
+							<span>{formatMoney(b.moneyIn, b.currency)} in</span>
+							<span>{formatMoney(b.moneyOut, b.currency)} out</span>
 							<span>since {dateFormat.format(b.startsAt)}</span>
 						</div>
 					</div>
@@ -186,7 +192,7 @@
 					]}
 				>
 					<div class="min-w-0 flex-1">
-						<div class="text-base font-semibold tabular-nums">{formatMoney(e.amount)}</div>
+						<div class="text-base font-semibold tabular-nums">{formatMoney(e.amount, e.currency)}</div>
 						<div class="text-[13px] break-words text-muted-foreground">
 							{[
 								e.note,
@@ -230,7 +236,7 @@
 						]}
 					>
 						<div class="min-w-0 flex-1">
-							<div class="text-base font-semibold tabular-nums">{formatMoney(t.amount)}</div>
+							<div class="text-base font-semibold tabular-nums">{transferAmounts(t)}</div>
 							<div class="text-[13px] break-words text-muted-foreground">
 								{[
 									transferRoute(t),

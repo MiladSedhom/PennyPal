@@ -13,6 +13,8 @@ export const recurringPayment = pgTable(
 	{
 		id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
 		amount: numeric('amount', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+		// Same meaning as on Payment, and copied to every payment the rule creates.
+		foreignAmount: numeric('foreignAmount', { precision: 12, scale: 2, mode: 'number' }),
 		note: text('note'),
 		interval: recurringIntervalEnum('interval').notNull(),
 		intervalCount: integer('intervalCount').notNull().default(1),
@@ -40,6 +42,10 @@ export const recurringPaymentsRelations = relations(recurringPayment, ({ one, ma
 	user: one(user, {
 		fields: [recurringPayment.userId],
 		references: [user.id]
+	}),
+	balance: one(balance, {
+		fields: [recurringPayment.balanceId],
+		references: [balance.id]
 	}),
 	recurringPaymentsToTags: many(recurringPaymentsToTags),
 	payments: many(payment)

@@ -43,6 +43,13 @@
       "when": 1798327082334,
       "tag": "0005_shallow_skreet",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798333386358,
+      "tag": "0006_panoramic_the_executioner",
+      "breakpoints": true
     }
   ]
 }
