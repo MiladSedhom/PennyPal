@@ -41,7 +41,13 @@
 	const balances = $derived(await getBalances())
 	const showBalanceFilter = $derived(balances.length > 0 || filters.isBalanceActive)
 	const { recentTags, biggestPayment } = $derived(await getPaymentTagsFilterOptions())
-	const rankedTags = $derived(rankTags(recentTags, tags, filters.tagIds))
+	const rankedTags = $derived(
+		rankTags(
+			recentTags,
+			tags,
+			filters.tagIds.filter((id) => id !== null)
+		)
+	)
 
 	const STATUS_OPTIONS: { key: RecurringStatusFilter; label: string }[] = [
 		{ key: 'all', label: 'All' },
@@ -221,7 +227,7 @@
 				</section>
 				<section>
 					<span class="caption mb-2.5 block">Tags</span>
-					<TagFilter {filters} tags={[...rankedTags.primary, ...rankedTags.overflow]} />
+					<TagFilter {filters} tags={[...rankedTags.primary, ...rankedTags.overflow]} showNoTag />
 				</section>
 			</div>
 			<Drawer.Footer class="flex-row gap-2 border-t border-border">
@@ -237,14 +243,13 @@
 </div>
 
 <div class="mt-3.5 hidden flex-wrap items-center gap-2 md:flex">
-	<ToggleGroup.Root
-		type="multiple"
-		aria-label="Top tags"
-		bind:value={() => filters.tagIds.map(String), (ids) => (filters.tagIds = ids.map(Number))}
-	>
+	<ToggleGroup.Root type="multiple" aria-label="Top tags" bind:value={filters.tagKeys}>
 		{#each rankedTags.primary as tag (tag.id)}
 			<TagToggle {tag} />
 		{/each}
+		{#if tags.length > 0 || filters.tagIds.length > 0}
+			<ToggleGroup.Item value="none">No tag</ToggleGroup.Item>
+		{/if}
 	</ToggleGroup.Root>
 
 	{#if rankedTags.overflow.length > 0}

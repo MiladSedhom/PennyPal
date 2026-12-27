@@ -6,7 +6,7 @@
 	import { matchTagsByName } from './tag-ranking'
 	import TagToggle from './tag-toggle.svelte'
 
-	let { filters, tags }: { filters: PaymentFilters; tags: Tag[] } = $props()
+	let { filters, tags, showNoTag = false }: { filters: PaymentFilters; tags: Tag[]; showNoTag?: boolean } = $props()
 
 	let search = $state('')
 	const visibleTags = $derived(matchTagsByName(tags, search))
@@ -22,14 +22,13 @@
 	/>
 </div>
 
-<ToggleGroup.Root
-	type="multiple"
-	aria-label="Tags"
-	bind:value={() => filters.tagIds.map(String), (ids) => (filters.tagIds = ids.map(Number))}
->
+<ToggleGroup.Root type="multiple" aria-label="Tags" bind:value={filters.tagKeys}>
 	{#each visibleTags as tag (tag.id)}
 		<TagToggle {tag} />
 	{:else}
 		<p class="w-full py-3 text-center text-[12.5px] text-faint">No tags match.</p>
 	{/each}
+	{#if showNoTag && search === ''}
+		<ToggleGroup.Item value="none">No tag</ToggleGroup.Item>
+	{/if}
 </ToggleGroup.Root>

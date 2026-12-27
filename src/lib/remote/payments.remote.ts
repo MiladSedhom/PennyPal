@@ -1,7 +1,7 @@
 import { command, query } from '$app/server'
 import { db } from '#lib/server/db/index.js'
 import { payment, paymentsToTags, tag } from '#lib/server/db/schema/index.js'
-import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
 import { getBalances } from '#lib/remote/balances.remote.js'
 import { reanchorRollingRule } from '#lib/server/recurring.js'
@@ -178,7 +178,8 @@ export const deletePayment = command(v.number(), async (id) => {
 
 const paymentFiltersSchema = v.object({
 	search: v.string(),
-	tagIds: v.array(v.number()),
+	/** `null` matches payments without a tag. */
+	tagIds: v.array(v.nullable(v.number())),
 	/** `null` matches payments without a balance. */
 	balanceIds: v.array(v.nullable(v.number())),
 	amountMin: v.nullable(v.number()),
@@ -214,11 +215,14 @@ function matching(userId: string, args: v.InferOutput<typeof paymentFiltersSchem
 		filters.push(or(ilike(payment.note, like), inArray(payment.id, tagMatch))!)
 	}
 	if (args.tagIds.length) {
+		const ids = args.tagIds.filter((id) => id !== null)
 		const tagged = db
 			.select({ id: paymentsToTags.paymentId })
 			.from(paymentsToTags)
-			.where(inArray(paymentsToTags.tagId, args.tagIds))
-		filters.push(inArray(payment.id, tagged))
+			.where(inArray(paymentsToTags.tagId, ids))
+		const hasTag = inArray(payment.id, tagged)
+		const hasNoTag = notInArray(payment.id, db.select({ id: paymentsToTags.paymentId }).from(paymentsToTags))
+		filters.push(args.tagIds.includes(null) ? or(hasTag, hasNoTag)! : hasTag)
 	}
 	if (args.balanceIds.length) {
 		const ids = args.balanceIds.filter((id) => id !== null)
