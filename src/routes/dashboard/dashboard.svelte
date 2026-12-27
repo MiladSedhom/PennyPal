@@ -12,7 +12,7 @@
 	import { getRecurringPayments } from '#lib/remote/recurring.remote.js'
 	import { getTags } from '#lib/remote/tags.remote.js'
 	import { inMonth, monthBounds, runningTotals, spendingByTag, totalOf } from '#lib/spending.js'
-	import { getIcon } from '#lib/tag-meta.js'
+	import { getIcon, getSwatch } from '#lib/tag-meta.js'
 	import { formatMoney } from '#lib/utils/index.js'
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left'
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right'
@@ -227,6 +227,7 @@
 				<ul class="-mx-2 my-0 list-none p-0">
 					{#each visibleTags as { tag, amount, amountBefore } (tag?.id ?? 'none')}
 						{@const Icon = tag && getIcon(tag.icon)}
+						{@const ink = tag && getSwatch(tag.color).ink}
 						{@const change = Math.round(amount - amountBefore)}
 						<li>
 							<a
@@ -236,7 +237,7 @@
 							>
 								<span class="flex items-baseline justify-between gap-3">
 									<span class="flex min-w-0 items-center gap-1.5 text-[14px] font-medium">
-										{#if Icon}<Icon class="size-3.5 shrink-0 text-muted-foreground" />{/if}
+										{#if Icon}<Icon class="size-3.5 shrink-0" style="color: {ink}" />{/if}
 										<span class={['truncate', !tag && 'text-muted-foreground']}>{tag?.name ?? 'No tag'}</span>
 									</span>
 									<span class="shrink-0 text-[14px] font-semibold tabular-nums">{formatMoney(amount)}</span>
@@ -244,9 +245,10 @@
 								<span
 									class={[
 										'my-1.5 block h-2 min-w-1 rounded-r transition-opacity group-hover:opacity-80',
-										tag ? 'bg-chart' : 'bg-foreground/20'
+										!tag && 'bg-foreground/20'
 									]}
 									style:width="{(amount / largestTag) * 100}%"
+									style:background-color={ink && `oklch(from ${ink} 0.62 0.13 h)`}
 								></span>
 								<span class="flex flex-wrap justify-between gap-x-3 text-[12.5px] text-muted-foreground tabular-nums">
 									<span>{shareText(tag?.id ?? null, amount)}</span>
