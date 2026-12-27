@@ -24,13 +24,32 @@ export const chooseUsernameSchema = v.object({
 	username: usernameSchema
 })
 
+const passwordSchema = v.pipe(
+	v.string(),
+	v.nonEmpty('Please enter your password.'),
+	v.minLength(6, 'Password must be at least 6 characters long.'),
+	v.maxLength(255, 'Password cannot be longer than 255 characters.')
+)
+
+// SvelteKit never sends fields starting with an underscore back to the browser.
+export const changePasswordSchema = v.pipe(
+	v.object({
+		_currentPassword: v.optional(v.pipe(v.string(), v.maxLength(255)), ''),
+		_newPassword: passwordSchema,
+		_repeatedPassword: v.string()
+	}),
+	v.forward(
+		v.partialCheck(
+			[['_newPassword'], ['_repeatedPassword']],
+			(input) => input._newPassword === input._repeatedPassword,
+			"The two new passwords don't match."
+		),
+		['_repeatedPassword']
+	)
+)
+
 export const loginOrRegisterSchema = v.object({
 	username: usernameSchema,
-	password: v.pipe(
-		v.string(),
-		v.nonEmpty('Please enter your password.'),
-		v.minLength(6, 'Password must be at least 6 characters long.'),
-		v.maxLength(255, 'Password cannot be longer than 255 characters.')
-	),
+	password: passwordSchema,
 	action: v.picklist(['login', 'register'])
 })
