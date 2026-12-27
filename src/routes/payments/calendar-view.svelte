@@ -62,7 +62,20 @@
 	const amounts = $derived(await getPaymentAmounts(monthArgs))
 	const selectedDay = $derived(await getPaymentsPage(dayArgs))
 	const monthTotal = $derived(amounts.reduce((sum, p) => sum + p.amount, 0))
-	const byDay = $derived(Map.groupBy(amounts, (p) => toIsoDay(p.createdAt)))
+	const byDay = $derived(
+		new Map(
+			Array.from(
+				Map.groupBy(amounts, (p) => toIsoDay(p.createdAt)),
+				([day, payments]) => [day, { count: payments.length, total: payments.reduce((sum, p) => sum + p.amount, 0) }]
+			)
+		)
+	)
+	const rankedTotals = $derived([...new Set(Array.from(byDay.values(), (d) => d.total))].sort((a, b) => a - b))
+
+	// Ranked, not proportional: one huge day would leave every other day looking blank.
+	function shadeOf(total: number) {
+		return 5 + (35 * (rankedTotals.indexOf(total) + 1)) / rankedTotals.length
+	}
 
 	export function refresh() {
 		getPaymentAmounts(monthArgs).refresh()
@@ -112,30 +125,30 @@
 		{/each}
 		{#each days as day (day.toString())}
 			{#if isSameMonth(day, month)}
-				{@const payments = byDay.get(day.toString()) ?? []}
-				{@const total = payments.reduce((sum, p) => sum + p.amount, 0)}
+				{@const spent = byDay.get(day.toString())}
 				<button
 					type="button"
 					onclick={() => (selected = day)}
 					aria-pressed={day.compare(selected) === 0}
-					aria-label="{dayFormat.format(day.toDate(zone))}, {payments.length === 0
-						? 'no payments'
-						: formatMoney(total)}"
-					class="flex min-h-16 min-w-0 flex-col items-start gap-1 border-r border-b border-border p-1.5 text-left outline-offset-[-2px] hover:bg-muted/60 aria-pressed:bg-muted md:min-h-24 md:p-2.5 [&:nth-child(7n)]:border-r-0"
+					aria-label="{dayFormat.format(day.toDate(zone))}, {spent ? formatMoney(spent.total) : 'no payments'}"
+					style:--shade="{spent ? shadeOf(spent.total) : 0}%"
+					class="flex min-h-16 min-w-0 flex-col items-start gap-1 border-r border-b border-border bg-[color-mix(in_oklab,var(--primary)_var(--shade),transparent)] p-1.5 text-left outline-offset-[-2px] hover:inset-ring hover:inset-ring-foreground/30 aria-pressed:inset-ring-2 aria-pressed:inset-ring-foreground md:min-h-24 md:p-2.5 [&:nth-child(7n)]:border-r-0"
 				>
 					<span
 						class={[
 							'inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold',
-							day.compare(today(zone)) === 0 ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
+							day.compare(today(zone)) === 0 ? 'bg-primary text-primary-foreground' : 'text-foreground/80'
 						]}
 					>
 						{day.day}
 					</span>
-					{#if payments.length > 0}
-						<span class="text-[12px] font-semibold tabular-nums md:hidden">{compactFormat.format(total)}</span>
-						<span class="hidden truncate text-[13.5px] font-semibold tabular-nums md:block">{formatMoney(total)}</span>
-						<span class="hidden text-[11.5px] text-faint md:block">
-							{payments.length} payment{payments.length === 1 ? '' : 's'}
+					{#if spent}
+						<span class="text-[12px] font-semibold tabular-nums md:hidden">{compactFormat.format(spent.total)}</span>
+						<span class="hidden truncate text-[13.5px] font-semibold tabular-nums md:block"
+							>{formatMoney(spent.total)}</span
+						>
+						<span class="hidden text-[11.5px] text-foreground/80 md:block">
+							{spent.count} payment{spent.count === 1 ? '' : 's'}
 						</span>
 					{/if}
 				</button>
