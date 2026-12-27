@@ -111,7 +111,8 @@ export const updatePayment = command(
 		await db.transaction(async (tx) => {
 			const [updated] = await tx
 				.update(payment)
-				.set({ amount, foreignAmount, note, createdAt: date, balanceId })
+				// `userId` stays the same. An update needs at least one value, even when only the tags change.
+				.set({ userId: user.id, amount, foreignAmount, note, createdAt: date, balanceId })
 				.where(and(eq(payment.id, id), eq(payment.userId, user.id)))
 				.returning({ id: payment.id, recurringPaymentId: payment.recurringPaymentId })
 			if (!updated) return
