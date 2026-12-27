@@ -94,12 +94,13 @@
 			bind:this={highlight}
 			aria-hidden="true"
 			class={cn(
-				'pointer-events-none absolute inset-0 flex overflow-hidden rounded-[10px] border border-transparent px-3 py-2 text-right font-mono text-[13.5px] font-medium whitespace-pre',
+				'pointer-events-none absolute inset-0 overflow-hidden rounded-[10px] border border-transparent px-3 py-2 font-mono text-[13.5px] font-medium',
 				inputClass,
-				'bg-transparent hover:bg-transparent md:bg-transparent'
+				'bg-transparent hover:bg-transparent md:bg-transparent',
+				!focused && 'flex'
 			)}
 		>
-			<span class={['ml-auto', focused ? 'shrink-0' : 'min-w-0 truncate']}
+			<span class={['whitespace-pre', !focused && 'overflow-hidden text-ellipsis']}
 				>{#each text.split(SYMBOLS) as part, i (i)}<span
 						class={invalid
 							? 'text-destructive'
@@ -142,7 +143,7 @@
 			onblur?.(e)
 		}}
 		class={cn(
-			'w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground',
+			'w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 [text-align:inherit] font-mono text-[13.5px] font-medium text-foreground',
 			inputClass,
 			invalid && 'border-destructive text-destructive',
 			isExpression && 'text-transparent caret-foreground'
@@ -157,7 +158,7 @@
 			]}
 		>
 			{#if isExpression}
-				<output class="px-2 py-1 text-right font-mono font-semibold tabular-nums">
+				<output class="px-2 py-1 font-mono font-semibold tabular-nums">
 					{value === null ? 'Not finished' : `= ${formatMoney(value, currency)}`}
 				</output>
 			{/if}

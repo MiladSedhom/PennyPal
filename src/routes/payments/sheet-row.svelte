@@ -104,6 +104,7 @@
 			onkeydown={moveBetweenRows}
 			aria-label="Amount"
 			data-column="amount"
+			class="text-right"
 			inputClass="rounded-none bg-transparent"
 		/>
 	</td>
