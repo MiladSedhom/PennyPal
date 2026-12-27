@@ -144,9 +144,7 @@
 					</span>
 					{#if spent}
 						<span class="text-[12px] font-semibold tabular-nums md:hidden">{compactFormat.format(spent.total)}</span>
-						<span class="hidden truncate text-[13.5px] font-semibold tabular-nums md:block"
-							>{formatMoney(spent.total)}</span
-						>
+						<span class="hidden truncate text-sm font-semibold tabular-nums md:block">{formatMoney(spent.total)}</span>
 						<span class="hidden text-[11.5px] text-foreground/80 md:block">
 							{spent.count} payment{spent.count === 1 ? '' : 's'}
 						</span>
