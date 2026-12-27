@@ -74,7 +74,7 @@
 
 	// Ranked, not proportional: one huge day would leave every other day looking blank.
 	function shadeOf(total: number) {
-		return 5 + (35 * (rankedTotals.indexOf(total) + 1)) / rankedTotals.length
+		return 15 + (45 * (rankedTotals.indexOf(total) + 1)) / rankedTotals.length
 	}
 
 	export function refresh() {
@@ -132,20 +132,27 @@
 					aria-pressed={day.compare(selected) === 0}
 					aria-label="{dayFormat.format(day.toDate(zone))}, {spent ? formatMoney(spent.total) : 'no payments'}"
 					style:--shade="{spent ? shadeOf(spent.total) : 0}%"
-					class="flex min-h-16 min-w-0 flex-col items-start gap-1 border-r border-b border-border bg-[color-mix(in_oklab,var(--primary)_var(--shade),transparent)] p-1.5 text-left outline-offset-[-2px] hover:inset-ring hover:inset-ring-foreground/30 aria-pressed:inset-ring-2 aria-pressed:inset-ring-foreground md:min-h-24 md:p-2.5 [&:nth-child(7n)]:border-r-0"
+					class="flex min-h-16 min-w-0 flex-col items-start border-r border-b border-border bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--primary)_calc(var(--shade)/3),transparent)_0_1.4px,color-mix(in_oklab,var(--primary)_var(--shade),transparent)_2.2px_3.5px,color-mix(in_oklab,var(--primary)_calc(var(--shade)/3),transparent)_4.3px_5.657px)] bg-[length:100%_1.75rem] bg-no-repeat px-1.5 text-left outline-offset-[-2px] hover:inset-ring hover:inset-ring-foreground/30 aria-pressed:inset-ring-2 aria-pressed:inset-ring-foreground md:min-h-24 md:px-2.5 [&:nth-child(7n)]:border-r-0"
 				>
-					<span
-						class={[
-							'inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold',
-							day.compare(today(zone)) === 0 ? 'bg-primary text-primary-foreground' : 'text-foreground/80'
-						]}
-					>
-						{day.day}
+					<span class="flex h-7 items-center">
+						<span
+							class={[
+								'text-xs font-semibold',
+								day.compare(today(zone)) === 0 &&
+									'-ml-1 inline-flex size-5.5 items-center justify-center rounded-full bg-foreground text-background'
+							]}
+						>
+							{day.day}
+						</span>
 					</span>
 					{#if spent}
-						<span class="text-[12px] font-semibold tabular-nums md:hidden">{compactFormat.format(spent.total)}</span>
-						<span class="hidden truncate text-sm font-semibold tabular-nums md:block">{formatMoney(spent.total)}</span>
-						<span class="hidden text-[11.5px] text-foreground/80 md:block">
+						<span class="mt-1.5 text-[12px] font-semibold tabular-nums md:hidden"
+							>{compactFormat.format(spent.total)}</span
+						>
+						<span class="mt-2 hidden max-w-full truncate text-sm font-semibold tabular-nums md:block"
+							>{formatMoney(spent.total)}</span
+						>
+						<span class="mt-0.5 hidden text-[11.5px] text-muted-foreground md:block">
 							{spent.count} payment{spent.count === 1 ? '' : 's'}
 						</span>
 					{/if}
