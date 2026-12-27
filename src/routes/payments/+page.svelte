@@ -22,7 +22,6 @@
 	import { formatRowDate, type Row } from './payments-format'
 	import PaymentsFilterBar from './filter-bar/filter-bar.svelte'
 	import PaymentsTable from './payments-table.svelte'
-	import CardsView from './cards-view.svelte'
 	import SheetView from './sheet-view.svelte'
 	import CalendarView from './calendar-view.svelte'
 	import PaginationBar from './pagination-bar.svelte'
@@ -146,8 +145,6 @@
 					ondelete={confirmDelete}
 					onconfirm={confirmRow}
 				/>
-			{:else if view === 'cards'}
-				<CardsView rows={pageData.rows} onedit={(r) => (editing = r)} ondelete={confirmDelete} onconfirm={confirmRow} />
 			{:else}
 				<SheetView
 					rows={pageData.rows}
