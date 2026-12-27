@@ -8,7 +8,7 @@
 	import type { ClassValue } from 'svelte/elements'
 
 	const df = new DateFormatter('en-US', {
-		dateStyle: 'long'
+		dateStyle: 'medium'
 	})
 
 	interface Props extends Omit<ButtonProps, 'value'> {
