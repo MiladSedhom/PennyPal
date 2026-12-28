@@ -1,9 +1,9 @@
-import { and, desc, eq, gte, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gte, sql } from 'drizzle-orm'
 import { alias, unionAll } from 'drizzle-orm/pg-core'
 import { error } from '@sveltejs/kit'
 import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 import { db } from '#lib/server/db/index.js'
-import { balance, earning, payment, transfer } from '#lib/server/db/schema/index.js'
+import { balance, earning, payment, transfer, user } from '#lib/server/db/schema/index.js'
 
 /** Gives the balance's currency, or null without a balance. */
 export async function requireOwnBalance(userId: string, balanceId: number | null): Promise<Currency | null> {
@@ -31,7 +31,12 @@ const totalFor = (balanceId: number, totals: { balanceId: number; total: number 
 
 export async function listBalances(userId: string) {
 	const [balances, payments, earnings, transfersIn, transfersOut] = await Promise.all([
-		db.select().from(balance).where(eq(balance.userId, userId)).orderBy(balance.id),
+		db
+			.select({ ...getTableColumns(balance), defaultBalanceId: user.defaultBalanceId })
+			.from(balance)
+			.innerJoin(user, eq(user.id, balance.userId))
+			.where(eq(balance.userId, userId))
+			.orderBy(balance.id),
 		db
 			.select({ balanceId: balance.id, total: sql<number>`sum(${paidFromBalance})::float8` })
 			.from(balance)
@@ -65,6 +70,7 @@ export async function listBalances(userId: string) {
 			id: b.id,
 			name: b.name,
 			currency: b.currency,
+			isDefault: b.id === b.defaultBalanceId,
 			startsAt: b.startsAt,
 			startingAmount: b.startingAmount,
 			moneyIn,

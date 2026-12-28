@@ -7,7 +7,8 @@
 		deleteTransfer,
 		getBalances,
 		getRecentEarnings,
-		getRecentTransfers
+		getRecentTransfers,
+		setDefaultBalance
 	} from '#lib/remote/balances.remote.js'
 	import { resolve } from '$app/paths'
 	import PaymentsForm from '#lib/components/payments-form.svelte'
@@ -19,6 +20,7 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil'
 	import Trash2Icon from '@lucide/svelte/icons/trash-2'
 	import CheckIcon from '@lucide/svelte/icons/check'
+	import StarIcon from '@lucide/svelte/icons/star'
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right'
 	import BalanceDialog from './balance-dialog.svelte'
 	import EarningDialog from './earning-dialog.svelte'
@@ -131,11 +133,25 @@
 			<Button onclick={() => (openBalance = 'new')}><PlusIcon size={15} /> New balance</Button>
 		</div>
 	{:else}
-		<ul class="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
 			{#each balances as b (b.id)}
 				<li class="flex flex-col gap-4 rounded-card border bg-card p-4 md:p-5">
 					<div class="flex items-center gap-1">
 						<span class="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{b.name}</span>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							onclick={() => setDefaultBalance(b.isDefault ? null : b.id)}
+							aria-pressed={b.isDefault}
+							aria-label="Use {b.name} for new payments"
+							title={b.isDefault ? 'Used for new payments' : 'Use for new payments'}
+							class={[
+								'rounded-full',
+								b.isDefault ? 'text-primary hover:text-primary' : 'text-faint hover:text-foreground'
+							]}
+						>
+							<StarIcon class={['size-3.5', b.isDefault && 'fill-current']} />
+						</Button>
 						{@render rowActions(
 							b.name,
 							() => (openBalance = b),
@@ -156,8 +172,11 @@
 							<span>{formatMoney(b.moneyOut, b.currency)} out</span>
 							<span>since {dateFormat.format(b.startsAt)}</span>
 						</div>
+						{#if b.isDefault}
+							<div class="mt-1 text-[12.5px] text-muted-foreground">Used for new payments</div>
+						{/if}
 					</div>
-					<div class="flex flex-wrap gap-2">
+					<div class="flex flex-wrap gap-1.5">
 						<Button variant="secondary" size="sm" onclick={() => paymentsForm?.openFor(b.id)} class="rounded-full">
 							<PlusIcon class="size-3.5" /> Add payment
 						</Button>
@@ -173,7 +192,7 @@
 							variant="ghost"
 							size="sm"
 							href={resolve('/balances/[id]', { id: String(b.id) })}
-							class="rounded-full text-muted-foreground"
+							class="rounded-full px-1.5 text-muted-foreground"
 						>
 							History
 						</Button>

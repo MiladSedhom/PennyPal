@@ -46,8 +46,9 @@
 	const tags = $derived(await getTags())
 	const balances = $derived(await getBalances())
 
-	const lastUsedBalance = new PersistedState<number | null>('pp:last-used-balance', null)
-	const paidFrom = $derived(balances.find((b) => b.id === lastUsedBalance.current))
+	const defaultBalanceId = $derived(balances.find((b) => b.isDefault)?.id ?? null)
+	let pickedBalanceId = $derived(defaultBalanceId)
+	const paidFrom = $derived(balances.find((b) => b.id === pickedBalanceId))
 	const balanceId = $derived(paidFrom?.id ?? null)
 	const currency = $derived(paidFrom?.currency ?? MAIN_CURRENCY)
 
@@ -56,7 +57,14 @@
 	const inMainCurrency = (amount: number) => Math.round(amount * (rate ?? 0) * 100) / 100
 
 	export function openFor(paidFromId: number) {
-		lastUsedBalance.current = paidFromId
+		pickedBalanceId = paidFromId
+		open = true
+	}
+
+	// Rows left over from closing without saving keep the balance they were typed for.
+	function openForm() {
+		const isUntouched = paymentsForms.every((p) => p.amount === null && p.tags.length === 0 && p.note === '')
+		if (isUntouched) pickedBalanceId = defaultBalanceId
 		open = true
 	}
 
@@ -149,7 +157,8 @@
 <svelte:window
 	onkeydown={(e) => {
 		if (e.key === 'n' && e.altKey) {
-			open = !open
+			if (open) open = false
+			else openForm()
 			e.preventDefault()
 			return
 		}
@@ -162,7 +171,7 @@
 />
 
 {#if showTrigger}
-	<Button type="button" onclick={() => (open = true)}>
+	<Button type="button" onclick={openForm}>
 		<PlusIcon size={15} /> Add Payments
 	</Button>
 {/if}
@@ -268,7 +277,7 @@
 				Add Another Payment
 			</Button>
 			<BalanceSelect
-				bind:value={() => balanceId, (id) => (lastUsedBalance.current = id)}
+				bind:value={() => balanceId, (id) => (pickedBalanceId = id)}
 				label="Paid from"
 				class="flex-row items-center"
 			/>

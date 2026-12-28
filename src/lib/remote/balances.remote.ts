@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import * as v from 'valibot'
 import { db } from '#lib/server/db/index.js'
 import { CURRENCIES } from '#lib/currencies.js'
-import { balance, earning, transfer } from '#lib/server/db/schema/index.js'
+import { balance, earning, transfer, user as userTable } from '#lib/server/db/schema/index.js'
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
 import { listBalanceHistory, listBalances, requireOwnBalance } from '#lib/server/balances.js'
 
@@ -39,7 +39,23 @@ const createBalanceSchema = v.object({ ...balanceFields, currency: v.picklist(CU
 export const createBalance = command(createBalanceSchema, async ({ name, currency, startingAmount, startsAt }) => {
 	const user = await getLoggedInUser()
 
-	await db.insert(balance).values({ name, currency, startingAmount, startsAt, userId: user.id })
+	await db.transaction(async (tx) => {
+		const isFirst = (await tx.$count(balance, eq(balance.userId, user.id))) === 0
+		const [created] = await tx
+			.insert(balance)
+			.values({ name, currency, startingAmount, startsAt, userId: user.id })
+			.returning({ id: balance.id })
+		if (isFirst) await tx.update(userTable).set({ defaultBalanceId: created.id }).where(eq(userTable.id, user.id))
+	})
+	getBalances().refresh()
+})
+
+/** New payments start with the default balance. Null means they start without one. */
+export const setDefaultBalance = command(v.nullable(v.number()), async (defaultBalanceId) => {
+	const user = await getLoggedInUser()
+	await requireOwnBalance(user.id, defaultBalanceId)
+
+	await db.update(userTable).set({ defaultBalanceId }).where(eq(userTable.id, user.id))
 	getBalances().refresh()
 })
 

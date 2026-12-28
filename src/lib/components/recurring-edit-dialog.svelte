@@ -68,9 +68,10 @@
 	let startDate = $derived<DateValue>(editing ? toCalendarDate(editing.startDate) : today())
 	let endDate = $derived<DateValue | undefined>(editing?.endDate ? toCalendarDate(editing.endDate) : undefined)
 	let rolling = $derived(editing?.rolling ?? false)
-	let balanceId = $derived(editing?.balanceId ?? null)
 	let foreignAmount = $derived<number | null>(editing?.foreign?.amount ?? null)
 	const balances = $derived(await getBalances())
+	const defaultBalanceId = $derived(balances.find((b) => b.isDefault)?.id ?? null)
+	let balanceId = $derived(rule === 'new' ? defaultBalanceId : (editing?.balanceId ?? null))
 	const currency = $derived(balances.find((b) => b.id === balanceId)?.currency ?? MAIN_CURRENCY)
 	const missingForeignAmount = $derived(currency !== MAIN_CURRENCY && !foreignAmount)
 
