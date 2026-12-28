@@ -153,7 +153,7 @@
 				onclear={filters.clearBalances}
 				contentClass="w-auto max-w-[320px] p-3"
 			>
-				<BalanceFilter {filters} {balances} />
+				<BalanceFilter bind:balanceIds={filters.balanceIds} {balances} />
 			</FilterPill>
 		{/if}
 		<FilterPill
@@ -218,7 +218,7 @@
 				{#if showBalanceFilter}
 					<section>
 						<span class="caption mb-2.5 block">Balance</span>
-						<BalanceFilter {filters} {balances} />
+						<BalanceFilter bind:balanceIds={filters.balanceIds} {balances} />
 					</section>
 				{/if}
 				<section>

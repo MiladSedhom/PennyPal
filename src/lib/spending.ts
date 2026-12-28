@@ -1,4 +1,4 @@
-import { type CalendarDate, getLocalTimeZone } from '@internationalized/date'
+import { type CalendarDate, fromDate, getLocalTimeZone, toCalendarDate } from '@internationalized/date'
 
 type Payment<Tag> = { amount: number; createdAt: Date; tags: Tag[] }
 
@@ -15,14 +15,26 @@ export function monthBounds(first: CalendarDate, last = first) {
 	}
 }
 
-export function inMonth<P extends { createdAt: Date }>(payments: P[], month: CalendarDate): P[] {
-	return payments.filter((p) => p.createdAt.getFullYear() === month.year && p.createdAt.getMonth() + 1 === month.month)
+/** Payments from the first month through the last, both included. */
+export function inMonths<P extends { createdAt: Date }>(payments: P[], first: CalendarDate, last = first): P[] {
+	const { from, before } = monthBounds(first, last)
+	const [start, end] = [new Date(from), new Date(before)]
+	return payments.filter((p) => p.createdAt >= start && p.createdAt < end)
 }
 
-/** One total per day, each including every day before it. */
-export function runningTotals(payments: { amount: number; createdAt: Date }[], days: number): number[] {
-	const perDay = Array<number>(days).fill(0)
-	for (const p of payments) perDay[p.createdAt.getDate() - 1] += p.amount
+export const dayOf = (date: Date) => toCalendarDate(fromDate(date, getLocalTimeZone()))
+
+export const daysBetween = (first: CalendarDate, last: CalendarDate) =>
+	last.calendar.toJulianDay(last) - first.calendar.toJulianDay(first) + 1
+
+/** One total per day from the first day through the last, each including every day before it. */
+export function runningTotals(
+	payments: { amount: number; createdAt: Date }[],
+	first: CalendarDate,
+	last: CalendarDate
+): number[] {
+	const perDay = Array<number>(daysBetween(first, last)).fill(0)
+	for (const p of payments) perDay[daysBetween(first, dayOf(p.createdAt)) - 1] += p.amount
 	let sum = 0
 	return perDay.map((amount) => (sum = toCents(sum + amount)))
 }

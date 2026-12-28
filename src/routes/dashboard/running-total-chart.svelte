@@ -1,15 +1,22 @@
 <script lang="ts">
+	import { daysBetween } from '#lib/spending.js'
 	import { formatMoney } from '#lib/utils/index.js'
+	import { endOfMonth, type CalendarDate } from '@internationalized/date'
 
 	let {
 		totals,
 		totalsBefore,
+		first,
+		last,
 		name,
 		nameBefore
 	}: {
 		/** Running total per day, up to the last day that counts. */
 		totals: number[]
 		totalsBefore: number[]
+		/** The first and last day shown, also when there are no totals for them yet. */
+		first: CalendarDate
+		last: CalendarDate
 		name: string
 		nameBefore: string
 	} = $props()
@@ -20,7 +27,8 @@
 	let width = $state(0)
 	let pointedDay = $state<number | null>(null)
 
-	const lastDay = $derived(Math.max(totals.length, totalsBefore.length, 28))
+	const isOneMonth = $derived(endOfMonth(first).compare(last) === 0)
+	const lastDay = $derived(Math.max(daysBetween(first, last), totalsBefore.length))
 	const day = $derived(pointedDay ?? totals.length)
 
 	const step = $derived.by(() => {
@@ -33,6 +41,24 @@
 	const tickFormat = $derived(
 		new Intl.NumberFormat('en-US', { notation: top >= 10_000 ? 'compact' : 'standard', maximumFractionDigits: 1 })
 	)
+
+	const dayAndMonth = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+	const shortMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+	const nameOfDay = (d: number) => {
+		if (isOneMonth) return `day ${d}`
+		const date = first.add({ days: d - 1 })
+		return dayAndMonth.format((date.compare(last) > 0 ? last : date).toDate('UTC'))
+	}
+
+	const dayLabels = $derived.by(() => {
+		if (isOneMonth) return [1, 10, 20, lastDay].map((d) => ({ day: d, text: String(d) }))
+		const months = (last.year - first.year) * 12 + last.month - first.month + 1
+		const every = width < 480 && months > 6 ? 3 : 1
+		return Array.from({ length: Math.ceil(months / every) }, (_, i) => {
+			const month = first.add({ months: i * every })
+			return { day: daysBetween(first, month), text: shortMonth.format(month.toDate('UTC')) }
+		})
+	})
 
 	const x = (d: number) => PADDING.left + ((d - 1) / (lastDay - 1)) * (width - PADDING.left - PADDING.right)
 	const y = (amount: number) => HEIGHT - PADDING.bottom - (amount / top) * (HEIGHT - PADDING.top - PADDING.bottom)
@@ -70,7 +96,7 @@
 {/snippet}
 
 <div class="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
-	<span class="caption w-[68px] whitespace-nowrap">By day {day}</span>
+	<span class="caption w-[68px] whitespace-nowrap">By {nameOfDay(day)}</span>
 	{@render key(name, totals[day - 1], 'bg-chart')}
 	{#if totalsBefore.length > 0}
 		{@render key(nameBefore, totalsBefore[day - 1], 'bg-faint')}
@@ -81,11 +107,11 @@
 	bind:clientWidth={width}
 	role="slider"
 	tabindex="0"
-	aria-label="Total spent by day of the month"
+	aria-label="Total spent by day"
 	aria-valuemin={1}
 	aria-valuemax={lastDay}
 	aria-valuenow={day}
-	aria-valuetext="Day {day}: {valueText}"
+	aria-valuetext="By {nameOfDay(day)}: {valueText}"
 	class="touch-pan-y rounded-lg"
 	onpointermove={point}
 	onpointerdown={point}
@@ -104,9 +130,9 @@
 				class="fill-muted-foreground text-[11px] tabular-nums">{tickFormat.format(tick)}</text
 			>
 		{/each}
-		{#each [1, 10, 20, lastDay] as d (d)}
-			<text x={x(d)} y={HEIGHT - 6} text-anchor="middle" class="fill-muted-foreground text-[11px] tabular-nums"
-				>{d}</text
+		{#each dayLabels as label (label.day)}
+			<text x={x(label.day)} y={HEIGHT - 6} text-anchor="middle" class="fill-muted-foreground text-[11px] tabular-nums"
+				>{label.text}</text
 			>
 		{/each}
 		{#if pointedDay !== null}

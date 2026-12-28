@@ -5,22 +5,28 @@
 	import PaymentsForm from '#lib/components/payments-form.svelte'
 	import TagChip from '#lib/components/pp/tag-chip.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
+	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js'
 	import { MAIN_CURRENCY } from '#lib/currencies.js'
 	import { nextOccurrences } from '#lib/recurrence.js'
-	import { getEarned } from '#lib/remote/balances.remote.js'
+	import { getBalances, getEarned } from '#lib/remote/balances.remote.js'
 	import { getSpending } from '#lib/remote/payments.remote.js'
 	import { getRecurringPayments } from '#lib/remote/recurring.remote.js'
 	import { getTags } from '#lib/remote/tags.remote.js'
-	import { inMonth, monthBounds, runningTotals, spendingByTag, totalOf } from '#lib/spending.js'
+	import { dayOf, inMonths, monthBounds, runningTotals, spendingByTag, totalOf } from '#lib/spending.js'
 	import { getIcon, getSwatch } from '#lib/tag-meta.js'
 	import { formatMoney } from '#lib/utils/index.js'
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left'
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right'
+	import LandmarkIcon from '@lucide/svelte/icons/landmark'
+	import { PersistedState } from 'runed'
 	import { saveFilters } from '../payments/filters.svelte'
+	import BalanceFilter, { balancesLabel } from '../payments/filter-bar/balance-filter.svelte'
+	import FilterPill from '../payments/filter-bar/filter-pill.svelte'
 	import MonthBars from './month-bars.svelte'
 	import RunningTotalChart from './running-total-chart.svelte'
 
-	const MONTHS_SHOWN = 6
+	const LENGTHS = [1, 3, 6, 12]
+	const FEWEST_BARS = 6
 	const TAGS_SHOWN = 6
 	const BIGGEST_SHOWN = 5
 	const FIRST_COMPARABLE_DAY = 5
@@ -29,38 +35,69 @@
 	const now = today(getLocalTimeZone())
 	const thisMonth = startOfMonth(now)
 
-	let month = $state.raw<CalendarDate>(thisMonth)
+	const savedView = new PersistedState<{ months: number; balanceIds: (number | null)[] }>('pp:dashboard-view', {
+		months: 1,
+		balanceIds: []
+	})
+	const length = $derived(savedView.current.months)
+	const isOneMonth = $derived(length === 1)
+
+	let lastMonth = $state.raw<CalendarDate>(thisMonth)
 	let showAllTags = $state(false)
 
-	const isCurrent = $derived(month.compare(thisMonth) === 0)
-	const monthBefore = $derived(month.subtract({ months: 1 }))
+	const firstMonth = $derived(lastMonth.subtract({ months: length - 1 }))
+	const lastMonthBefore = $derived(firstMonth.subtract({ months: 1 }))
+	const firstMonthBefore = $derived(firstMonth.subtract({ months: length }))
+	const isCurrent = $derived(lastMonth.compare(thisMonth) === 0)
 
-	const lastBar = $derived(month.compare(thisMonth.subtract({ months: MONTHS_SHOWN - 1 })) >= 0 ? thisMonth : month)
-	const barMonths = $derived(
-		Array.from({ length: MONTHS_SHOWN }, (_, i) => lastBar.subtract({ months: MONTHS_SHOWN - 1 - i }))
+	const barCount = $derived(Math.max(FEWEST_BARS, length))
+	const lastBar = $derived(
+		firstMonth.compare(thisMonth.subtract({ months: barCount - 1 })) >= 0 ? thisMonth : lastMonth
 	)
-	const loaded = $derived(monthBounds(barMonths[0].subtract({ months: 1 }), lastBar))
+	const barMonths = $derived(Array.from({ length: barCount }, (_, i) => lastBar.subtract({ months: barCount - 1 - i })))
+	const loaded = $derived(
+		monthBounds(firstMonthBefore.compare(barMonths[0]) < 0 ? firstMonthBefore : barMonths[0], lastBar)
+	)
 
-	const payments = $derived(await getSpending(loaded))
-	const earned = $derived(await getEarned(monthBounds(month)))
-	const rules = $derived(await getRecurringPayments())
+	const balances = $derived(await getBalances())
+	const balanceIds = $derived(
+		savedView.current.balanceIds.filter((id) => id === null || balances.some((b) => b.id === id))
+	)
+	const isFiltered = $derived(balanceIds.length > 0)
+	const inBalances = <T extends { balanceId: number | null }>(rows: T[]) =>
+		isFiltered ? rows.filter((row) => balanceIds.includes(row.balanceId)) : rows
+
+	// Filtered in a step of their own, because what is read after an `await` isn't tracked.
+	const allPayments = $derived(await getSpending(loaded))
+	const allEarned = $derived(await getEarned(monthBounds(firstMonth, lastMonth)))
+	const allRules = $derived(await getRecurringPayments())
+	const payments = $derived(inBalances(allPayments))
+	const earnedPerBalance = $derived(inBalances(allEarned))
+	const rules = $derived(inBalances(allRules))
 	const tags = $derived(await getTags())
 
-	const spent = $derived(inMonth(payments, month))
+	const spent = $derived(inMonths(payments, firstMonth, lastMonth))
 	const total = $derived(totalOf(spent))
 	const unconfirmed = $derived(totalOf(spent.filter((p) => !p.confirmed)))
 
-	// An unfinished month is compared with the same days of the month before.
-	const lastDay = $derived(isCurrent ? Math.max(now.day, ...spent.map((p) => p.createdAt.getDate())) : 31)
-	const allSpentBefore = $derived(inMonth(payments, monthBefore))
-	const spentBefore = $derived(allSpentBefore.filter((p) => p.createdAt.getDate() <= lastDay))
-	const tooEarly = $derived(isCurrent && now.day < FIRST_COMPARABLE_DAY)
+	const lastDay = $derived(endOfMonth(lastMonth))
+	const lastDayBefore = $derived(endOfMonth(lastMonthBefore))
+
+	// An unfinished period is compared with the same days of the period before.
+	const spentUntil = $derived(
+		isCurrent ? spent.map((p) => dayOf(p.createdAt)).reduce((a, b) => (b.compare(a) > 0 ? b : a), now) : lastDay
+	)
+	const comparedUntil = $derived(isCurrent ? spentUntil.subtract({ months: length }) : lastDayBefore)
+	const allSpentBefore = $derived(inMonths(payments, firstMonthBefore, lastMonthBefore))
+	const spentBefore = $derived(allSpentBefore.filter((p) => dayOf(p.createdAt).compare(comparedUntil) <= 0))
+	const tooEarly = $derived(isCurrent && isOneMonth && now.day < FIRST_COMPARABLE_DAY)
 	const canCompare = $derived(allSpentBefore.length > 0 && !tooEarly)
 	const difference = $derived(total - totalOf(spentBefore))
 
-	const daysIn = (m: CalendarDate) => endOfMonth(m).day
-	const totals = $derived(runningTotals(spent, Math.min(lastDay, daysIn(month))))
-	const totalsBefore = $derived(allSpentBefore.length > 0 ? runningTotals(allSpentBefore, daysIn(monthBefore)) : [])
+	const totals = $derived(runningTotals(spent, firstMonth, spentUntil))
+	const totalsBefore = $derived(
+		allSpentBefore.length > 0 ? runningTotals(allSpentBefore, firstMonthBefore, lastDayBefore) : []
+	)
 
 	const byTag = $derived(spendingByTag(spent, spentBefore))
 	const visibleTags = $derived(
@@ -68,7 +105,8 @@
 	)
 	const largestTag = $derived(Math.max(...byTag.map((r) => r.amount), 1))
 	const countedTwice = $derived(byTag.reduce((sum, r) => sum + r.amount, 0) - total)
-	const budgets = $derived(new Map(tags.map((t) => [t.id, t.budget])))
+	// Budgets are for everything spent on a tag in one month.
+	const budgets = $derived(new Map(isOneMonth && !isFiltered ? tags.map((t) => [t.id, t.budget]) : []))
 
 	const biggest = $derived(spent.toSorted((a, b) => b.amount - a.amount).slice(0, BIGGEST_SHOWN))
 	const bigPayment = $derived(
@@ -89,13 +127,19 @@
 	const bars = $derived(
 		barMonths.map((m) => ({
 			month: m,
-			amount: totalOf(inMonth(payments, m)),
+			amount: totalOf(inMonths(payments, m)),
 			finished: m.compare(thisMonth) < 0
 		}))
 	)
 	const finishedAmounts = $derived(bars.filter((b) => b.finished && b.amount > 0))
 	const average = $derived(Math.round(totalOf(finishedAmounts) / Math.max(finishedAmounts.length, 1)))
 
+	const earned = $derived(
+		[...new Set(earnedPerBalance.map((e) => e.currency))].map((currency) => ({
+			currency,
+			amount: totalOf(earnedPerBalance.filter((e) => e.currency === currency))
+		}))
+	)
 	const onlyMainCurrencyEarned = $derived(earned.length === 1 && earned[0].currency === MAIN_CURRENCY)
 
 	let paymentsForm = $state<PaymentsForm>()
@@ -106,27 +150,40 @@
 	const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' })
 	const monthAndYear = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 	const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-	const nameOf = (m: CalendarDate) => monthName.format(m.toDate('UTC'))
+	const monthRange = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+	const nameOf = (first: CalendarDate, last: CalendarDate) =>
+		isOneMonth ? monthName.format(first.toDate('UTC')) : monthRange.formatRange(first.toDate('UTC'), last.toDate('UTC'))
+	const name = $derived(nameOf(firstMonth, lastMonth))
+	const nameBefore = $derived(nameOf(firstMonthBefore, lastMonthBefore))
+	const when = $derived(isCurrent && isOneMonth ? 'this month' : `in ${name}`)
+	const share = $derived(isOneMonth ? 'of the month' : 'of the total')
+	const from = $derived.by(() => {
+		if (!isFiltered) return ''
+		if (balanceIds.length > 1) return ` from ${balanceIds.length} balances`
+		return balanceIds[0] === null ? ' without a balance' : ` from ${balancesLabel(balanceIds, balances)}`
+	})
 
-	const inThisView = $derived({ from: month.toString(), to: endOfMonth(month).toString() })
-	const comparedWith = $derived(
-		isCurrent ? `by ${nameOf(monthBefore)} ${Math.min(lastDay, daysIn(monthBefore))}` : `in ${nameOf(monthBefore)}`
-	)
+	const inThisView = $derived({ from: firstMonth.toString(), to: lastDay.toString(), balances: balanceIds })
+	const comparedWith = $derived.by(() => {
+		if (!isCurrent) return `in ${nameBefore}`
+		return isOneMonth ? `by ${nameBefore} ${comparedUntil.day}` : `in the same part of ${nameBefore}`
+	})
 
-	function selectMonth(next: CalendarDate) {
-		month = next
+	function show(last: CalendarDate, months = length) {
+		lastMonth = last.compare(thisMonth) > 0 ? thisMonth : last
+		savedView.current.months = months
 		showAllTags = false
 	}
 
 	function shareText(tagId: number | null, amount: number) {
-		const share = `${Math.round((amount / total) * 100)}% of the month`
-		if (tagId === null) return `${share} · add tags`
+		const part = `${Math.round((amount / total) * 100)}% ${share}`
+		if (tagId === null) return `${part} · add tags`
 		const budget = budgets.get(tagId)
-		if (!budget) return share
+		if (!budget) return part
 		const left = budget - amount
 		return left >= 0
-			? `${share} · ${formatMoney(left)} left of ${formatMoney(budget)}`
-			: `${share} · ${formatMoney(-left)} over budget`
+			? `${part} · ${formatMoney(left)} left of ${formatMoney(budget)}`
+			: `${part} · ${formatMoney(-left)} over budget`
 	}
 </script>
 
@@ -147,8 +204,8 @@
 				variant="secondary"
 				size="icon-sm"
 				class="rounded-full"
-				aria-label="Previous month"
-				onclick={() => selectMonth(monthBefore)}
+				aria-label="Earlier"
+				onclick={() => show(lastMonthBefore)}
 			>
 				<ChevronLeftIcon class="size-4" />
 			</Button>
@@ -156,30 +213,54 @@
 				variant="secondary"
 				size="icon-sm"
 				class="rounded-full"
-				aria-label="Next month"
+				aria-label="Later"
 				disabled={isCurrent}
-				onclick={() => selectMonth(month.add({ months: 1 }))}
+				onclick={() => show(lastMonth.add({ months: length }))}
 			>
 				<ChevronRightIcon class="size-4" />
 			</Button>
 			<h1 class="ml-1 font-display text-xl font-bold tracking-[-0.03em] md:text-2xl">
-				{monthAndYear.format(month.toDate('UTC'))}
+				{isOneMonth ? monthAndYear.format(lastMonth.toDate('UTC')) : name}
 			</h1>
 		</div>
 		<PaymentsForm bind:this={paymentsForm} onsaved={refresh} />
 	</div>
 
+	<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+		<ToggleGroup.Root
+			type="single"
+			aria-label="How much to show"
+			bind:value={() => String(length), (months) => months && show(lastMonth, Number(months))}
+		>
+			{#each LENGTHS as months (months)}
+				<ToggleGroup.Item value={String(months)}>{months} month{months === 1 ? '' : 's'}</ToggleGroup.Item>
+			{/each}
+		</ToggleGroup.Root>
+		{#if balances.length > 0}
+			<FilterPill
+				icon={LandmarkIcon}
+				label={balancesLabel(balanceIds, balances)}
+				active={isFiltered}
+				onclear={() => (savedView.current.balanceIds = [])}
+				contentClass="w-auto max-w-[320px] p-3"
+			>
+				<BalanceFilter bind:balanceIds={() => balanceIds, (ids) => (savedView.current.balanceIds = ids)} {balances} />
+			</FilterPill>
+		{/if}
+	</div>
+
 	<section class="rounded-card border bg-card p-4 md:p-6">
-		<h2 class="caption">Spent {isCurrent ? 'so far this month' : `in ${nameOf(month)}`}</h2>
+		<h2 class="caption">Spent{from} {isCurrent ? 'so far ' : ''}{when}</h2>
 		{#if spent.length === 0}
 			<p class="m-0 mt-2 text-[15px] text-muted-foreground">
-				Nothing spent {isCurrent ? 'yet this month' : 'in this month'}.
+				Nothing spent{from}
+				{isCurrent ? 'yet ' : ''}{when}.
 			</p>
 		{:else}
 			<div class="mt-1 text-[40px] leading-tight font-bold tracking-[-0.03em] md:text-5xl">{formatMoney(total)}</div>
 			<div class="mt-1 flex flex-col gap-0.5 text-[14px] text-muted-foreground">
 				{#if tooEarly}
-					<p class="m-0">Too early to compare with {nameOf(monthBefore)}.</p>
+					<p class="m-0">Too early to compare with {nameBefore}.</p>
 				{:else if canCompare}
 					<p class="m-0">
 						{#if Math.abs(difference) < 1}
@@ -207,7 +288,7 @@
 		{/if}
 		{#if spent.length > 0 || totalsBefore.length > 0}
 			<div class="mt-5">
-				<RunningTotalChart {totals} {totalsBefore} name={nameOf(month)} nameBefore={nameOf(monthBefore)} />
+				<RunningTotalChart {totals} {totalsBefore} first={firstMonth} last={lastDay} {name} {nameBefore} />
 			</div>
 		{/if}
 	</section>
@@ -220,9 +301,7 @@
 					{@render paymentsLink('See payments', {})}
 				</div>
 				<p class="m-0 mt-0.5 mb-2 text-[13px] text-muted-foreground">
-					{canCompare
-						? `Compared with ${isCurrent ? 'the same days of ' : ''}${nameOf(monthBefore)}`
-						: 'By tag, biggest first'}
+					{canCompare ? `Compared with ${isCurrent ? 'the same days of ' : ''}${nameBefore}` : 'By tag, biggest first'}
 				</p>
 				<ul class="-mx-2 my-0 list-none p-0">
 					{#each visibleTags as { tag, amount, amountBefore } (tag?.id ?? 'none')}
@@ -284,7 +363,7 @@
 							{@render paymentsLink('See all', { sort: 'amount' })}
 						</div>
 						<p class="m-0 mt-0.5 mb-2 text-[13px] text-muted-foreground">
-							These {BIGGEST_SHOWN} are {Math.round((totalOf(biggest) / total) * 100)}% of the month.
+							These {BIGGEST_SHOWN} are {Math.round((totalOf(biggest) / total) * 100)}% {share}.
 						</p>
 						<ul class="-mx-2 my-0 list-none p-0">
 							{#each biggest as payment (payment.id)}
@@ -323,14 +402,21 @@
 		<h2 class="mb-3 font-display text-[19px] font-semibold tracking-[-0.02em]">Month by month</h2>
 		{#if finishedAmounts.length < 2}
 			<p class="m-0 text-[14px] text-muted-foreground">
-				Your monthly history will appear here once you have two finished months.
+				{isFiltered
+					? `There aren't two finished months with payments${from} yet.`
+					: 'Your monthly history will appear here once you have two finished months.'}
 			</p>
 		{:else}
-			<MonthBars months={bars} {average} selected={month} onselect={selectMonth} />
+			<MonthBars
+				months={bars}
+				{average}
+				isSelected={(m) => m.compare(firstMonth) >= 0 && m.compare(lastMonth) <= 0}
+				onselect={(m) => show(m, 1)}
+			/>
 		{/if}
 		{#if earned.length > 0}
 			<p class="m-0 mt-3 text-[14px]">
-				{nameOf(month)}: {earned.map((e) => formatMoney(e.amount, e.currency)).join(' and ')} came in,
+				{name}: {earned.map((e) => formatMoney(e.amount, e.currency)).join(' and ')} came in,
 				{formatMoney(total)} went out{#if onlyMainCurrencyEarned}{@const kept = totalOf(earned) - total},
 					<strong class="font-semibold">{formatMoney(Math.abs(kept))} {kept >= 0 ? 'kept' : 'more than came in'}</strong
 					>{/if}.
@@ -347,18 +433,18 @@
 				href={resolve('/recurring')}
 				class="text-[13px] font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
 			>
-				{rules.length === 0 ? 'Add a recurring payment' : 'See recurring'}
+				{allRules.length === 0 ? 'Add a recurring payment' : 'See recurring'}
 			</a>
 		</div>
 		{#if upcoming.length === 0}
 			<p class="m-0 mt-1 text-[14px] text-muted-foreground">
-				{rules.length === 0
+				{allRules.length === 0
 					? 'Bills that repeat will show up here before they are due.'
-					: 'Nothing else is due this month.'}
+					: `Nothing else is due${from} this month.`}
 			</p>
 		{:else}
 			<p class="m-0 mt-0.5 mb-2 text-[13px] text-muted-foreground">
-				Spent plus known bills: {formatMoney(total + upcomingTotal)}
+				{isOneMonth ? `Spent plus known bills: ${formatMoney(total + upcomingTotal)}` : 'Due before this month ends'}
 			</p>
 			<ul class="m-0 list-none p-0">
 				{#each upcoming as { rule, date } (`${rule.id}-${date.getTime()}`)}

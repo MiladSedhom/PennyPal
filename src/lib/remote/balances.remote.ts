@@ -114,19 +114,23 @@ const earnedRangeSchema = v.object({
 	before: v.pipe(v.string(), v.isoTimestamp())
 })
 
-/** One total per currency. */
+/** One total per balance. */
 export const getEarned = query(earnedRangeSchema, async ({ from, before }) => {
 	const user = await getLoggedInUser()
 
 	return db
-		.select({ currency: balance.currency, amount: sql<number>`sum(${earning.amount})::float8` })
+		.select({
+			balanceId: balance.id,
+			currency: balance.currency,
+			amount: sql<number>`sum(${earning.amount})::float8`
+		})
 		.from(earning)
 		.innerJoin(balance, eq(balance.id, earning.balanceId))
 		.where(
 			and(eq(earning.userId, user.id), gte(earning.createdAt, new Date(from)), lt(earning.createdAt, new Date(before)))
 		)
-		.groupBy(balance.currency)
-		.orderBy(balance.currency)
+		.groupBy(balance.id)
+		.orderBy(balance.id)
 })
 
 const earningFields = {
