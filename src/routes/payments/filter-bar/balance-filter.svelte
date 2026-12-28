@@ -11,17 +11,23 @@
 
 <script lang="ts">
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js'
-	import type { PaymentFilters } from '../filters.svelte'
 
-	let { filters, balances }: { filters: PaymentFilters; balances: Balance[] } = $props()
+	let {
+		balanceIds = $bindable(),
+		balances
+	}: {
+		/** `null` stands for payments without a balance. */
+		balanceIds: (number | null)[]
+		balances: Balance[]
+	} = $props()
 </script>
 
 <ToggleGroup.Root
 	type="multiple"
 	aria-label="Balances"
 	bind:value={
-		() => filters.balanceIds.map((id) => (id === null ? 'none' : String(id))),
-		(ids) => (filters.balanceIds = ids.map((id) => (id === 'none' ? null : Number(id))))
+		() => balanceIds.map((id) => (id === null ? 'none' : String(id))),
+		(ids) => (balanceIds = ids.map((id) => (id === 'none' ? null : Number(id))))
 	}
 >
 	{#each balances as balance (balance.id)}

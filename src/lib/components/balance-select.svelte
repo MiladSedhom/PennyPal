@@ -7,7 +7,7 @@
 		value = $bindable(null),
 		label,
 		optional = true,
-		placeholder = 'No balance',
+		placeholder = optional ? 'Not from a balance' : 'Choose a balance',
 		class: className
 	}: {
 		value?: number | null
@@ -18,7 +18,7 @@
 	} = $props()
 
 	const balances = $derived(await getBalances())
-	const selectedName = $derived(balances.find((b) => b.id === value)?.name ?? placeholder)
+	const selectedName = $derived(balances.find((b) => b.id === value)?.name)
 </script>
 
 {#if balances.length > 0}
@@ -32,15 +32,21 @@
 				aria-label={label}
 				class="w-full min-w-[160px] rounded-[10px] border-transparent bg-muted text-[13.5px] font-medium"
 			>
-				{selectedName}
+				{selectedName ?? placeholder}
 			</Select.Trigger>
 			<Select.Content class="rounded-xl border-none bg-card shadow-xl">
-				{#if optional}
-					<Select.Item value="none" label="No balance" />
-				{/if}
 				{#each balances as b (b.id)}
 					<Select.Item value={String(b.id)} label={b.name} />
 				{/each}
+				{#if optional}
+					<Select.Separator />
+					<Select.Item value="none" label={placeholder}>
+						<div>
+							{placeholder}
+							<div class="text-[12px] text-muted-foreground">Your balances stay the same</div>
+						</div>
+					</Select.Item>
+				{/if}
 			</Select.Content>
 		</Select.Root>
 	</div>

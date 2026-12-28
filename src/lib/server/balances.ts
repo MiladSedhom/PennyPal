@@ -1,17 +1,28 @@
-import { and, desc, eq, gte, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gte, sql } from 'drizzle-orm'
 import { alias, unionAll } from 'drizzle-orm/pg-core'
 import { error } from '@sveltejs/kit'
+import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 import { db } from '#lib/server/db/index.js'
-import { balance, earning, payment, transfer } from '#lib/server/db/schema/index.js'
+import { balance, earning, payment, transfer, user } from '#lib/server/db/schema/index.js'
 
-export async function requireOwnBalance(userId: string, balanceId: number | null) {
-	if (balanceId === null) return
+/** Gives the balance's currency, or null without a balance. */
+export async function requireOwnBalance(userId: string, balanceId: number | null): Promise<Currency | null> {
+	if (balanceId === null) return null
 	const [owned] = await db
-		.select({ id: balance.id })
+		.select({ currency: balance.currency })
 		.from(balance)
 		.where(and(eq(balance.id, balanceId), eq(balance.userId, userId)))
 	if (!owned) error(404, 'Balance not found')
+	return owned.currency
 }
+
+export function foreignAmountFor(currency: Currency | null, foreignAmount: number | null | undefined): number | null {
+	if (currency === null || currency === MAIN_CURRENCY) return null
+	if (!foreignAmount) error(400, `The amount in ${currency} is missing`)
+	return foreignAmount
+}
+
+const paidFromBalance = sql`coalesce(${payment.foreignAmount}, ${payment.amount})`
 
 const toCents = (amount: number) => Math.round(amount * 100) / 100
 
@@ -20,9 +31,14 @@ const totalFor = (balanceId: number, totals: { balanceId: number; total: number 
 
 export async function listBalances(userId: string) {
 	const [balances, payments, earnings, transfersIn, transfersOut] = await Promise.all([
-		db.select().from(balance).where(eq(balance.userId, userId)).orderBy(balance.id),
 		db
-			.select({ balanceId: balance.id, total: sql<number>`sum(${payment.amount})::float8` })
+			.select({ ...getTableColumns(balance), defaultBalanceId: user.defaultBalanceId })
+			.from(balance)
+			.innerJoin(user, eq(user.id, balance.userId))
+			.where(eq(balance.userId, userId))
+			.orderBy(balance.id),
+		db
+			.select({ balanceId: balance.id, total: sql<number>`sum(${paidFromBalance})::float8` })
 			.from(balance)
 			.innerJoin(payment, and(eq(payment.balanceId, balance.id), gte(payment.createdAt, balance.startsAt)))
 			.where(eq(balance.userId, userId))
@@ -34,7 +50,7 @@ export async function listBalances(userId: string) {
 			.where(eq(balance.userId, userId))
 			.groupBy(balance.id),
 		db
-			.select({ balanceId: balance.id, total: sql<number>`sum(${transfer.amount})::float8` })
+			.select({ balanceId: balance.id, total: sql<number>`sum(${transfer.receivedAmount})::float8` })
 			.from(balance)
 			.innerJoin(transfer, and(eq(transfer.toBalanceId, balance.id), gte(transfer.createdAt, balance.startsAt)))
 			.where(eq(balance.userId, userId))
@@ -53,6 +69,8 @@ export async function listBalances(userId: string) {
 		return {
 			id: b.id,
 			name: b.name,
+			currency: b.currency,
+			isDefault: b.id === b.defaultBalanceId,
 			startsAt: b.startsAt,
 			startingAmount: b.startingAmount,
 			moneyIn,
@@ -74,7 +92,7 @@ export async function listBalanceHistory(balanceId: number, limit: number) {
 			.select({
 				kind: kindOf('payment'),
 				id: payment.id,
-				change: sql<number>`-${payment.amount}`.as('change'),
+				change: sql<number>`-${paidFromBalance}`.as('change'),
 				label: sql<string | null>`${payment.note}`.as('label'),
 				createdAt: payment.createdAt,
 				confirmed: payment.confirmed
@@ -108,7 +126,7 @@ export async function listBalanceHistory(balanceId: number, limit: number) {
 			.select({
 				kind: kindOf('transfer'),
 				id: transfer.id,
-				change: sql<number>`${transfer.amount}`.as('change'),
+				change: sql<number>`${transfer.receivedAmount}`.as('change'),
 				label: sql<string | null>`'From ' || coalesce(${otherBalance.name}, 'deleted balance')`.as('label'),
 				createdAt: transfer.createdAt,
 				confirmed: transfer.confirmed

@@ -7,6 +7,7 @@
 	import GoogleIcon from '#lib/components/icons/google.svelte'
 	import GithubIcon from '#lib/components/icons/github.svelte'
 	import CheckIcon from '@lucide/svelte/icons/check'
+	import SignInDetails from './sign-in-details.svelte'
 
 	const connections = $derived(await getAccountConnections())
 
@@ -46,7 +47,9 @@
 		<p class="m-0 mt-2 text-[15.5px] text-muted-foreground">Manage how you sign in to PennyPal.</p>
 	</div>
 
-	<div class="max-w-[560px] overflow-hidden rounded-card border bg-card">
+	<SignInDetails username={connections.username} hasPassword={connections.hasPassword} />
+
+	<div class="mt-6 max-w-[560px] overflow-hidden rounded-card border bg-card">
 		<div class="border-b border-border px-4 pb-4 pt-5 md:px-6">
 			<span class="font-display text-[19px] font-semibold tracking-[-0.02em]">Connected accounts</span>
 			<span class="caption mt-1 block">Link a provider to sign in with one click.</span>

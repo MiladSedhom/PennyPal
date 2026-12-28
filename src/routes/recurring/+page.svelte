@@ -91,6 +91,11 @@
 						<div class="flex min-w-0 flex-1 flex-col gap-1.5">
 							<div class="flex items-baseline gap-2">
 								<span class="text-base font-semibold tabular-nums">{formatMoney(r.amount)}</span>
+								{#if r.foreign}
+									<span class="text-xs font-normal text-muted-foreground tabular-nums">
+										{formatMoney(r.foreign.amount, r.foreign.currency)}
+									</span>
+								{/if}
 								<span class="truncate text-[13px] font-semibold text-muted-foreground">
 									{formatCadence(r.interval, r.intervalCount)}
 								</span>
@@ -150,7 +155,16 @@
 					</div>
 
 					<div class="group hidden items-center gap-4 px-6 py-4 md:flex">
-						<div class="w-[120px] shrink-0 text-[16.5px] font-bold tabular-nums">{formatMoney(r.amount)}</div>
+						<div class="w-[120px] shrink-0 text-[16.5px] font-bold tabular-nums">
+							<span class="flex flex-col"
+								>{formatMoney(r.amount)}
+								{#if r.foreign}
+									<span class="text-xs font-normal text-muted-foreground tabular-nums">
+										{formatMoney(r.foreign.amount, r.foreign.currency)}
+									</span>
+								{/if}
+							</span>
+						</div>
 
 						<span class="flex shrink-0 flex-wrap items-center gap-1.5">
 							{#each r.tags as t (t.id)}

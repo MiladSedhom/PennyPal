@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, integer, pgTable, uuid, varchar } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
 import { timestamps } from './helpers'
 import { oauthAccount } from './oauthAccount'
@@ -18,6 +18,7 @@ export const user = pgTable('User', {
 	// used to auto-link OAuth logins. Password accounts have no email.
 	email: varchar('email', { length: 255 }).unique(),
 	passwordHash: varchar('passwordHash', { length: 255 }),
+	defaultBalanceId: integer('defaultBalanceId').references((): AnyPgColumn => balance.id, { onDelete: 'set null' }),
 	...timestamps
 })
 export const usersRelations = relations(user, ({ many }) => ({

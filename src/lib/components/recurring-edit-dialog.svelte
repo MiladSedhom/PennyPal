@@ -2,9 +2,13 @@
 	import ResponsiveDialog from '#lib/components/pp/responsive-dialog.svelte'
 	import * as Select from '#lib/components/ui/select/index.js'
 	import { Button } from '#lib/components/ui/button/index.js'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import TagMultiSelect from '#lib/components/pp/tag-multiselect.svelte'
 	import BalanceSelect from '#lib/components/balance-select.svelte'
+	import ForeignAmountField from '#lib/components/foreign-amount-field.svelte'
+	import { getBalances } from '#lib/remote/balances.remote.js'
+	import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 	import { createRecurringPayment, updateRecurringPayment } from '#lib/remote/recurring.remote.js'
 	import {
 		MAX_INTERVAL_COUNT,
@@ -23,6 +27,7 @@
 	type RuleRow = {
 		id: number
 		amount: number
+		foreign: { amount: number; currency: Currency } | null
 		note: string | null
 		interval: RecurringInterval
 		intervalCount: number
@@ -55,7 +60,7 @@
 	const today = () => toCalendarDate(new Date())
 
 	// Writable deriveds: editable copies that reset whenever a different rule opens.
-	let amount = $derived(editing?.amount ?? 0)
+	let amount = $derived<number | null>(editing?.amount ?? null)
 	let note = $derived(editing?.note ?? '')
 	let selectedTags = $derived(editing?.tags.map((t) => t.id) ?? [])
 	let interval = $derived<RecurringInterval>(editing?.interval ?? 'monthly')
@@ -63,7 +68,12 @@
 	let startDate = $derived<DateValue>(editing ? toCalendarDate(editing.startDate) : today())
 	let endDate = $derived<DateValue | undefined>(editing?.endDate ? toCalendarDate(editing.endDate) : undefined)
 	let rolling = $derived(editing?.rolling ?? false)
-	let balanceId = $derived(editing?.balanceId ?? null)
+	let foreignAmount = $derived<number | null>(editing?.foreign?.amount ?? null)
+	const balances = $derived(await getBalances())
+	const defaultBalanceId = $derived(balances.find((b) => b.isDefault)?.id ?? null)
+	let balanceId = $derived(rule === 'new' ? defaultBalanceId : (editing?.balanceId ?? null))
+	const currency = $derived(balances.find((b) => b.id === balanceId)?.currency ?? MAIN_CURRENCY)
+	const missingForeignAmount = $derived(currency !== MAIN_CURRENCY && !foreignAmount)
 
 	const schedule = $derived<Schedule>({
 		interval,
@@ -77,7 +87,9 @@
 	)
 	const unitLabel = $derived(intervalUnit(interval, intervalCount || 1))
 	const endDateInvalid = $derived(endDateAsDate !== null && endDateAsDate < schedule.startDate)
-	const canSave = $derived(amount > 0 && !intervalCountInvalid && !endDateInvalid)
+	const canSave = $derived(
+		amount !== null && amount > 0 && !intervalCountInvalid && !endDateInvalid && !missingForeignAmount
+	)
 
 	const preview = $derived.by(() => {
 		if (intervalCountInvalid) return []
@@ -103,11 +115,12 @@
 	let saving = $state(false)
 
 	async function save() {
-		if (!rule || !canSave) return
+		if (!rule || !canSave || amount === null) return
 		saving = true
 		try {
 			const payload = {
 				amount,
+				foreignAmount,
 				note,
 				tags: selectedTags,
 				interval,
@@ -142,15 +155,8 @@
 	>
 		<div class="grid grid-cols-2 gap-3">
 			<div class="flex flex-col gap-1.5">
-				<span class="caption">Amount</span>
-				<input
-					type="number"
-					bind:value={amount}
-					placeholder="0"
-					step="any"
-					min="0"
-					class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
-				/>
+				<span class="caption">Amount (EGP)</span>
+				<AmountInput bind:value={amount} aria-label="Amount" />
 			</div>
 			<div class="flex flex-col gap-1.5">
 				<span class="caption">Starts</span>
@@ -255,6 +261,7 @@
 		</div>
 
 		<BalanceSelect bind:value={balanceId} label="Paid from" />
+		<ForeignAmountField bind:value={foreignAmount} {currency} {amount} />
 
 		{#if preview.length > 0}
 			<div class="rounded-[10px] bg-muted px-3 py-2.5 text-[12.5px] text-muted-foreground">

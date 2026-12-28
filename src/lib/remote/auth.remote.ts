@@ -4,9 +4,9 @@ import { invalid, redirect } from '@sveltejs/kit'
 import * as v from 'valibot'
 import * as auth from '#lib/server/auth.js'
 import { oauthAccount, user } from '#lib/server/db/schema/index.js'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { db } from '#lib/server/db/index.js'
-import { chooseUsernameSchema, loginOrRegisterSchema } from '#lib/schemas/index.js'
+import { changePasswordSchema, chooseUsernameSchema, loginOrRegisterSchema } from '#lib/schemas/index.js'
 import { clearPendingSignup, readPendingSignup } from '#lib/server/oauth.js'
 import { createOAuthAccount, getOAuthAccountsByUser } from '#lib/server/db/modules/oauth-accounts.js'
 
@@ -83,6 +83,42 @@ export const getAccountConnections = query(async () => {
 		providers: accounts.map((a) => a.provider),
 		hasPassword: !!row?.passwordHash
 	}
+})
+
+export const changeUsername = form(chooseUsernameSchema, async ({ username }, issue) => {
+	const { locals } = getRequestEvent()
+	const current = await getLoggedInUser()
+
+	const [taken] = await db
+		.select({ id: user.id })
+		.from(user)
+		.where(and(eq(user.username, username), ne(user.id, current.id)))
+	if (taken) invalid(issue.username('That username is taken.'))
+
+	await db.update(user).set({ username }).where(eq(user.id, current.id))
+	locals.user = { ...current, username }
+	getSessionUser().refresh()
+	getLoggedInUser().refresh()
+	getAccountConnections().refresh()
+	return { saved: true }
+})
+
+export const changePassword = form(changePasswordSchema, async ({ _currentPassword, _newPassword }, issue) => {
+	const { locals } = getRequestEvent()
+	const current = await getLoggedInUser()
+	const [row] = await db.select({ passwordHash: user.passwordHash }).from(user).where(eq(user.id, current.id))
+
+	if (row?.passwordHash && !(await verify(row.passwordHash, _currentPassword, ARGON_OPTS))) {
+		invalid(issue._currentPassword("That's not your current password."))
+	}
+
+	await db
+		.update(user)
+		.set({ passwordHash: await hash(_newPassword, ARGON_OPTS) })
+		.where(eq(user.id, current.id))
+	if (locals.session) await auth.invalidateOtherSessions(current.id, locals.session.id)
+	getAccountConnections().refresh()
+	return { saved: true }
 })
 
 export const disconnectOAuth = command(v.picklist(['google', 'github']), async (provider) => {

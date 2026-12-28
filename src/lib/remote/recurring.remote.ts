@@ -5,7 +5,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import { getLoggedInUser } from './auth.remote'
 import { getPayments } from './payments.remote'
 import { getBalances } from './balances.remote'
-import { requireOwnBalance } from '#lib/server/balances.js'
+import { foreignAmountFor, requireOwnBalance } from '#lib/server/balances.js'
 import { catchUpRecurringPayments, reanchorRollingRule } from '#lib/server/recurring.js'
 import { firstOccurrenceAtOrAfter, MAX_INTERVAL_COUNT, type Schedule } from '#lib/recurrence.js'
 import * as v from 'valibot'
@@ -16,12 +16,13 @@ export const getRecurringPayments = query(async () => {
 	const rules = await db.query.recurringPayment.findMany({
 		where: eq(recurringPayment.userId, user.id),
 		orderBy: asc(recurringPayment.nextRunAt),
-		with: { recurringPaymentsToTags: { with: { tag: true } } }
+		with: { recurringPaymentsToTags: { with: { tag: true } }, balance: { columns: { currency: true } } }
 	})
 
 	return rules.map((r) => ({
 		id: r.id,
 		amount: r.amount,
+		foreign: r.foreignAmount !== null && r.balance ? { amount: r.foreignAmount, currency: r.balance.currency } : null,
 		note: r.note,
 		interval: r.interval,
 		intervalCount: r.intervalCount,
@@ -42,6 +43,7 @@ export const getRecurringPayments = query(async () => {
 
 const ruleFields = {
 	amount: v.pipe(v.number(), v.minValue(1)),
+	foreignAmount: v.nullable(v.pipe(v.number(), v.minValue(0.01))),
 	note: v.string(),
 	tags: v.array(v.number()),
 	interval: v.picklist(['daily', 'weekly', 'monthly', 'yearly'] as const),
@@ -63,13 +65,14 @@ const updateRuleSchema = v.pipe(
 
 export const createRecurringPayment = command(createRuleSchema, async (input) => {
 	const user = await getLoggedInUser()
-	await requireOwnBalance(user.id, input.balanceId)
+	const foreignAmount = foreignAmountFor(await requireOwnBalance(user.id, input.balanceId), input.foreignAmount)
 
 	await db.transaction(async (tx) => {
 		const [rule] = await tx
 			.insert(recurringPayment)
 			.values({
 				amount: input.amount,
+				foreignAmount,
 				note: input.note,
 				interval: input.interval,
 				intervalCount: input.intervalCount,
@@ -101,7 +104,7 @@ export const createRecurringPayment = command(createRuleSchema, async (input) =>
 
 export const updateRecurringPayment = command(updateRuleSchema, async (input) => {
 	const user = await getLoggedInUser()
-	await requireOwnBalance(user.id, input.balanceId)
+	const foreignAmount = foreignAmountFor(await requireOwnBalance(user.id, input.balanceId), input.foreignAmount)
 
 	const [existing] = await db
 		.select()
@@ -123,6 +126,7 @@ export const updateRecurringPayment = command(updateRuleSchema, async (input) =>
 			.update(recurringPayment)
 			.set({
 				amount: input.amount,
+				foreignAmount,
 				note: input.note,
 				interval: input.interval,
 				intervalCount: input.intervalCount,
@@ -171,6 +175,7 @@ export const renewRecurringPayment = command(v.object({ id: v.number(), date: v.
 			.insert(payment)
 			.values({
 				amount: rule.amount,
+				foreignAmount: rule.foreignAmount,
 				note: rule.note,
 				createdAt: date,
 				recurringPaymentId: rule.id,

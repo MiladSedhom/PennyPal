@@ -9,7 +9,8 @@ export type RecurringStatusFilter = 'all' | 'pending' | 'confirmed'
 
 type FilterSnapshot = {
 	search: string
-	tags: number[]
+	/** `null` stands for payments without a tag. */
+	tags: (number | null)[]
 	/** `null` stands for payments without a balance. */
 	balances: (number | null)[]
 	min: number | null
@@ -38,6 +39,11 @@ const DEFAULTS: FilterSnapshot = {
 
 const STORAGE_KEY = 'pp:payment-filters'
 
+/** Replaces the saved filters, so the payments page opens with exactly these. */
+export function saveFilters(filters: Partial<FilterSnapshot>) {
+	localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...DEFAULTS, ...filters }))
+}
+
 /**
  * The payments filter bar state — search, tags, amount, date range, sort — with
  * its localStorage persistence handled internally. Instantiate once at the top of
@@ -45,7 +51,7 @@ const STORAGE_KEY = 'pp:payment-filters'
  */
 export class PaymentFilters {
 	search = $state(DEFAULTS.search)
-	tagIds = $state<number[]>([...DEFAULTS.tags])
+	tagIds = $state<(number | null)[]>([...DEFAULTS.tags])
 	balanceIds = $state<(number | null)[]>([...DEFAULTS.balances])
 	amountMin = $state<number | null>(DEFAULTS.min)
 	amountMax = $state<number | null>(DEFAULTS.max)
@@ -68,6 +74,14 @@ export class PaymentFilters {
 			},
 			{ lazy: true }
 		)
+	}
+
+	/** `tagIds` as toggle group values. */
+	get tagKeys(): string[] {
+		return this.tagIds.map((id) => (id === null ? 'none' : String(id)))
+	}
+	set tagKeys(keys: string[]) {
+		this.tagIds = keys.map((key) => (key === 'none' ? null : Number(key)))
 	}
 
 	get debouncedSearch(): string {

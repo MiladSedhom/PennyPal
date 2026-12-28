@@ -1,9 +1,10 @@
 import { command, query } from '$app/server'
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import * as v from 'valibot'
 import { db } from '#lib/server/db/index.js'
-import { balance, earning, transfer } from '#lib/server/db/schema/index.js'
+import { CURRENCIES } from '#lib/currencies.js'
+import { balance, earning, transfer, user as userTable } from '#lib/server/db/schema/index.js'
 import { getLoggedInUser } from '#lib/remote/auth.remote.js'
 import { listBalanceHistory, listBalances, requireOwnBalance } from '#lib/server/balances.js'
 
@@ -33,10 +34,28 @@ const balanceFields = {
 	startsAt: v.date()
 }
 
-export const createBalance = command(v.object(balanceFields), async ({ name, startingAmount, startsAt }) => {
+const createBalanceSchema = v.object({ ...balanceFields, currency: v.picklist(CURRENCIES) })
+
+export const createBalance = command(createBalanceSchema, async ({ name, currency, startingAmount, startsAt }) => {
 	const user = await getLoggedInUser()
 
-	await db.insert(balance).values({ name, startingAmount, startsAt, userId: user.id })
+	await db.transaction(async (tx) => {
+		const isFirst = (await tx.$count(balance, eq(balance.userId, user.id))) === 0
+		const [created] = await tx
+			.insert(balance)
+			.values({ name, currency, startingAmount, startsAt, userId: user.id })
+			.returning({ id: balance.id })
+		if (isFirst) await tx.update(userTable).set({ defaultBalanceId: created.id }).where(eq(userTable.id, user.id))
+	})
+	getBalances().refresh()
+})
+
+/** New payments start with the default balance. Null means they start without one. */
+export const setDefaultBalance = command(v.nullable(v.number()), async (defaultBalanceId) => {
+	const user = await getLoggedInUser()
+	await requireOwnBalance(user.id, defaultBalanceId)
+
+	await db.update(userTable).set({ defaultBalanceId }).where(eq(userTable.id, user.id))
 	getBalances().refresh()
 })
 
@@ -80,6 +99,7 @@ export const getRecentEarnings = query(async () => {
 			confirmed: earning.confirmed,
 			balanceId: earning.balanceId,
 			balanceName: balance.name,
+			currency: balance.currency,
 			counted: sql<boolean>`${earning.createdAt} >= ${balance.startsAt}`
 		})
 		.from(earning)
@@ -87,6 +107,30 @@ export const getRecentEarnings = query(async () => {
 		.where(eq(earning.userId, user.id))
 		.orderBy(desc(earning.createdAt), desc(earning.id))
 		.limit(100)
+})
+
+const earnedRangeSchema = v.object({
+	from: v.pipe(v.string(), v.isoTimestamp()),
+	before: v.pipe(v.string(), v.isoTimestamp())
+})
+
+/** One total per balance. */
+export const getEarned = query(earnedRangeSchema, async ({ from, before }) => {
+	const user = await getLoggedInUser()
+
+	return db
+		.select({
+			balanceId: balance.id,
+			currency: balance.currency,
+			amount: sql<number>`sum(${earning.amount})::float8`
+		})
+		.from(earning)
+		.innerJoin(balance, eq(balance.id, earning.balanceId))
+		.where(
+			and(eq(earning.userId, user.id), gte(earning.createdAt, new Date(from)), lt(earning.createdAt, new Date(before)))
+		)
+		.groupBy(balance.id)
+		.orderBy(balance.id)
 })
 
 const earningFields = {
@@ -147,12 +191,15 @@ export const getRecentTransfers = query(async () => {
 		.select({
 			id: transfer.id,
 			amount: transfer.amount,
+			receivedAmount: transfer.receivedAmount,
 			createdAt: transfer.createdAt,
 			confirmed: transfer.confirmed,
 			fromBalanceId: transfer.fromBalanceId,
 			fromBalanceName: fromBalance.name,
+			fromCurrency: fromBalance.currency,
 			toBalanceId: transfer.toBalanceId,
 			toBalanceName: toBalance.name,
+			toCurrency: toBalance.currency,
 			counted: sql<boolean>`${transfer.createdAt} >= least(${fromBalance.startsAt}, ${toBalance.startsAt})`
 		})
 		.from(transfer)
@@ -165,6 +212,8 @@ export const getRecentTransfers = query(async () => {
 
 const transferFields = {
 	amount: v.pipe(v.number(), v.minValue(0.01)),
+	/** Ignored between balances that share a currency, where the same amount arrives. */
+	receivedAmount: v.pipe(v.number(), v.minValue(0.01)),
 	date: v.date()
 }
 const sameBalance = 'Pick two different balances.'
@@ -174,15 +223,22 @@ const createTransferSchema = v.pipe(
 	v.check((t) => t.fromBalanceId !== t.toBalanceId, sameBalance)
 )
 
-export const createTransfer = command(createTransferSchema, async ({ amount, date, fromBalanceId, toBalanceId }) => {
-	const user = await getLoggedInUser()
-	await requireOwnBalance(user.id, fromBalanceId)
-	await requireOwnBalance(user.id, toBalanceId)
+export const createTransfer = command(
+	createTransferSchema,
+	async ({ date, fromBalanceId, toBalanceId, ...amounts }) => {
+		const user = await getLoggedInUser()
+		const fromCurrency = await requireOwnBalance(user.id, fromBalanceId)
+		const toCurrency = await requireOwnBalance(user.id, toBalanceId)
 
-	await db.insert(transfer).values({ amount, createdAt: date, fromBalanceId, toBalanceId, userId: user.id })
-	getRecentTransfers().refresh()
-	getBalances().refresh()
-})
+		const { amount } = amounts
+		const receivedAmount = fromCurrency === toCurrency ? amount : amounts.receivedAmount
+		await db
+			.insert(transfer)
+			.values({ amount, receivedAmount, createdAt: date, fromBalanceId, toBalanceId, userId: user.id })
+		getRecentTransfers().refresh()
+		getBalances().refresh()
+	}
+)
 
 // A side is null once its balance is deleted. The rest of the transfer can still be edited.
 const updateTransferSchema = v.pipe(
@@ -197,14 +253,16 @@ const updateTransferSchema = v.pipe(
 
 export const updateTransfer = command(
 	updateTransferSchema,
-	async ({ id, amount, date, fromBalanceId, toBalanceId }) => {
+	async ({ id, date, fromBalanceId, toBalanceId, ...amounts }) => {
 		const user = await getLoggedInUser()
-		await requireOwnBalance(user.id, fromBalanceId)
-		await requireOwnBalance(user.id, toBalanceId)
+		const fromCurrency = await requireOwnBalance(user.id, fromBalanceId)
+		const toCurrency = await requireOwnBalance(user.id, toBalanceId)
 
+		const { amount } = amounts
+		const receivedAmount = fromCurrency === toCurrency ? amount : amounts.receivedAmount
 		await db
 			.update(transfer)
-			.set({ amount, createdAt: date, fromBalanceId, toBalanceId })
+			.set({ amount, receivedAmount, createdAt: date, fromBalanceId, toBalanceId })
 			.where(and(eq(transfer.id, id), eq(transfer.userId, user.id)))
 		getRecentTransfers().refresh()
 		getBalances().refresh()

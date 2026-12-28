@@ -7,7 +7,8 @@
 		deleteTransfer,
 		getBalances,
 		getRecentEarnings,
-		getRecentTransfers
+		getRecentTransfers,
+		setDefaultBalance
 	} from '#lib/remote/balances.remote.js'
 	import { resolve } from '$app/paths'
 	import PaymentsForm from '#lib/components/payments-form.svelte'
@@ -19,6 +20,7 @@
 	import PencilIcon from '@lucide/svelte/icons/pencil'
 	import Trash2Icon from '@lucide/svelte/icons/trash-2'
 	import CheckIcon from '@lucide/svelte/icons/check'
+	import StarIcon from '@lucide/svelte/icons/star'
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right'
 	import BalanceDialog from './balance-dialog.svelte'
 	import EarningDialog from './earning-dialog.svelte'
@@ -52,7 +54,7 @@
 	function confirmDeleteEarning(e: Earning) {
 		dialogs.danger(() => deleteEarning(e.id), {
 			title: 'Delete this earning?',
-			message: `${formatMoney(e.amount)} on ${dateFormat.format(e.createdAt)}${e.note ? ` — “${e.note}”` : ''}. This can't be undone.`,
+			message: `${formatMoney(e.amount, e.currency)} on ${dateFormat.format(e.createdAt)}${e.note ? ` — “${e.note}”` : ''}. This can't be undone.`,
 			confirmText: 'Delete earning'
 		})
 	}
@@ -60,10 +62,16 @@
 	const transferRoute = (t: Transfer) =>
 		`${t.fromBalanceName ?? 'Deleted balance'} to ${t.toBalanceName ?? 'Deleted balance'}`
 
+	function transferAmounts(t: Transfer) {
+		const sent = t.fromCurrency && formatMoney(t.amount, t.fromCurrency)
+		const received = t.toCurrency && formatMoney(t.receivedAmount, t.toCurrency)
+		return sent && received && sent !== received ? `${sent} → ${received}` : (sent ?? received)
+	}
+
 	function confirmDeleteTransfer(t: Transfer) {
 		dialogs.danger(() => deleteTransfer(t.id), {
 			title: 'Delete this transfer?',
-			message: `${formatMoney(t.amount)}, ${transferRoute(t)}, on ${dateFormat.format(t.createdAt)}. This can't be undone.`,
+			message: `${transferAmounts(t)}, ${transferRoute(t)}, on ${dateFormat.format(t.createdAt)}. This can't be undone.`,
 			confirmText: 'Delete transfer'
 		})
 	}
@@ -125,11 +133,25 @@
 			<Button onclick={() => (openBalance = 'new')}><PlusIcon size={15} /> New balance</Button>
 		</div>
 	{:else}
-		<ul class="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
 			{#each balances as b (b.id)}
 				<li class="flex flex-col gap-4 rounded-card border bg-card p-4 md:p-5">
 					<div class="flex items-center gap-1">
 						<span class="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{b.name}</span>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							onclick={() => setDefaultBalance(b.isDefault ? null : b.id)}
+							aria-pressed={b.isDefault}
+							aria-label="Use {b.name} for new payments"
+							title={b.isDefault ? 'Used for new payments' : 'Use for new payments'}
+							class={[
+								'rounded-full',
+								b.isDefault ? 'text-primary hover:text-primary' : 'text-faint hover:text-foreground'
+							]}
+						>
+							<StarIcon class={['size-3.5', b.isDefault && 'fill-current']} />
+						</Button>
 						{@render rowActions(
 							b.name,
 							() => (openBalance = b),
@@ -143,15 +165,18 @@
 								b.current < 0 && 'text-destructive'
 							]}
 						>
-							{formatMoney(b.current)}
+							{formatMoney(b.current, b.currency)}
 						</div>
 						<div class="mt-2.5 flex flex-wrap gap-x-3 text-[12.5px] tabular-nums text-muted-foreground">
-							<span>{formatMoney(b.moneyIn)} in</span>
-							<span>{formatMoney(b.moneyOut)} out</span>
+							<span>{formatMoney(b.moneyIn, b.currency)} in</span>
+							<span>{formatMoney(b.moneyOut, b.currency)} out</span>
 							<span>since {dateFormat.format(b.startsAt)}</span>
 						</div>
+						{#if b.isDefault}
+							<div class="mt-1 text-[12.5px] text-muted-foreground">Used for new payments</div>
+						{/if}
 					</div>
-					<div class="flex flex-wrap gap-2">
+					<div class="flex flex-wrap gap-1.5">
 						<Button variant="secondary" size="sm" onclick={() => paymentsForm?.openFor(b.id)} class="rounded-full">
 							<PlusIcon class="size-3.5" /> Add payment
 						</Button>
@@ -167,7 +192,7 @@
 							variant="ghost"
 							size="sm"
 							href={resolve('/balances/[id]', { id: String(b.id) })}
-							class="rounded-full text-muted-foreground"
+							class="rounded-full px-1.5 text-muted-foreground"
 						>
 							History
 						</Button>
@@ -186,7 +211,7 @@
 					]}
 				>
 					<div class="min-w-0 flex-1">
-						<div class="text-base font-semibold tabular-nums">{formatMoney(e.amount)}</div>
+						<div class="text-base font-semibold tabular-nums">{formatMoney(e.amount, e.currency)}</div>
 						<div class="text-[13px] break-words text-muted-foreground">
 							{[
 								e.note,
@@ -230,7 +255,7 @@
 						]}
 					>
 						<div class="min-w-0 flex-1">
-							<div class="text-base font-semibold tabular-nums">{formatMoney(t.amount)}</div>
+							<div class="text-base font-semibold tabular-nums">{transferAmounts(t)}</div>
 							<div class="text-[13px] break-words text-muted-foreground">
 								{[
 									transferRoute(t),

@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit'
-import { eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { sha256 } from '@oslojs/crypto/sha2'
 import { encodeBase64url, encodeHexLowerCase } from '@oslojs/encoding'
 import { db } from '#lib/server/db/index.js'
@@ -62,6 +62,10 @@ export type SessionValidationResult = Awaited<ReturnType<typeof validateSessionT
 
 export async function invalidateSession(sessionId: string) {
 	await db.delete(table.session).where(eq(table.session.id, sessionId))
+}
+
+export async function invalidateOtherSessions(userId: string, currentSessionId: string) {
+	await db.delete(table.session).where(and(eq(table.session.userId, userId), ne(table.session.id, currentSessionId)))
 }
 
 export function setSessionTokenCookie(event: RequestEvent, token: string, expiresAt: Date) {

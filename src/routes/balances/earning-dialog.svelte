@@ -1,9 +1,11 @@
 <script lang="ts">
 	import ResponsiveDialog from '#lib/components/pp/responsive-dialog.svelte'
 	import BalanceSelect from '#lib/components/balance-select.svelte'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
-	import { createEarning, updateEarning } from '#lib/remote/balances.remote.js'
+	import { createEarning, getBalances, updateEarning } from '#lib/remote/balances.remote.js'
+	import { MAIN_CURRENCY } from '#lib/currencies.js'
 	import { fromDate, getLocalTimeZone, now, toCalendarDate, type DateValue } from '@internationalized/date'
 
 	type Earning = { id: number; amount: number; note: string | null; createdAt: Date; balanceId: number }
@@ -28,6 +30,7 @@
 		toCalendarDate(editing ? fromDate(editing.createdAt, getLocalTimeZone()) : now(getLocalTimeZone()))
 	)
 
+	const currency = $derived((await getBalances()).find((b) => b.id === balanceId)?.currency ?? MAIN_CURRENCY)
 	const canSave = $derived(amount !== null && amount >= 0.01 && balanceId !== null)
 	let saving = $state(false)
 
@@ -69,15 +72,8 @@
 				/>
 			</div>
 			<label class="flex flex-col gap-1.5">
-				<span class="caption">Amount (EGP)</span>
-				<input
-					type="number"
-					bind:value={amount}
-					placeholder="0"
-					step="any"
-					min="0"
-					class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
-				/>
+				<span class="caption">Amount ({currency})</span>
+				<AmountInput bind:value={amount} {currency} />
 			</label>
 		</div>
 

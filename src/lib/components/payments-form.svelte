@@ -6,8 +6,10 @@
 	import PlusIcon from '@lucide/svelte/icons/plus'
 	import CheckIcon from '@lucide/svelte/icons/check'
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle'
+	import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
-	import { tick } from 'svelte'
+	import { settled } from 'svelte'
 	import { type DateValue, getLocalTimeZone, today } from '@internationalized/date'
 	import * as Dialog from '#lib/components/ui/dialog/index.js'
 	import * as Drawer from '#lib/components/ui/drawer/index.js'
@@ -24,10 +26,10 @@
 	let open = $state(false)
 	const isDesktop = new MediaQuery('min-width: 768px')
 
-	type PaymentRow = { amount: number; tags: number[]; note: string; date: DateValue }
+	type PaymentRow = { amount: number | null; tags: number[]; note: string; date: DateValue }
 
 	const blankPayment = (): PaymentRow => ({
-		amount: 0,
+		amount: null,
 		tags: [],
 		note: '',
 		date: today(getLocalTimeZone())
@@ -44,26 +46,41 @@
 	const tags = $derived(await getTags())
 	const balances = $derived(await getBalances())
 
-	const lastUsedBalance = new PersistedState<number | null>('pp:last-used-balance', null)
-	const balanceId = $derived(balances.find((b) => b.id === lastUsedBalance.current)?.id ?? null)
+	const defaultBalanceId = $derived(balances.find((b) => b.isDefault)?.id ?? null)
+	let pickedBalanceId = $derived(defaultBalanceId)
+	const paidFrom = $derived(balances.find((b) => b.id === pickedBalanceId))
+	const balanceId = $derived(paidFrom?.id ?? null)
+	const currency = $derived(paidFrom?.currency ?? MAIN_CURRENCY)
+
+	const lastRates = new PersistedState<Partial<Record<Currency, number | null>>>('pp:exchange-rates', {})
+	const rate = $derived(currency === MAIN_CURRENCY ? 1 : (lastRates.current[currency] ?? null))
+	const inMainCurrency = (amount: number) => Math.round(amount * (rate ?? 0) * 100) / 100
 
 	export function openFor(paidFromId: number) {
-		lastUsedBalance.current = paidFromId
+		pickedBalanceId = paidFromId
 		open = true
 	}
 
-	const isPaymentComplete = (p: PaymentRow) => p.amount > 0 && p.date
+	// Rows left over from closing without saving keep the balance they were typed for.
+	function openForm() {
+		const isUntouched = paymentsForms.every((p) => p.amount === null && p.tags.length === 0 && p.note === '')
+		if (isUntouched) pickedBalanceId = defaultBalanceId
+		open = true
+	}
+
+	const isPaymentComplete = (p: PaymentRow): p is PaymentRow & { amount: number } => p.amount !== null && p.amount > 0
 	const completeRows = $derived(paymentsForms.filter(isPaymentComplete))
+	const canSave = $derived(completeRows.length > 0 && rate !== null && rate > 0)
 	const completeAmountTotal = $derived(completeRows.reduce((a, r) => a + r.amount, 0))
 
 	async function focusDate(index: number) {
-		await tick()
+		await settled()
 		refs.date[index]?.focus()
 	}
 
 	function addRow() {
 		const lastDate = paymentsForms.at(-1)?.date ?? today(getLocalTimeZone())
-		paymentsForms.push({ amount: 0, tags: [], note: '', date: lastDate })
+		paymentsForms.push({ amount: null, tags: [], note: '', date: lastDate })
 
 		for (const key in refs) refs[key as keyof typeof refs].push(null)
 
@@ -83,31 +100,47 @@
 		}
 	}
 
-	function noteKeydown(e: KeyboardEvent, index: number, hasTrailingButton: boolean) {
-		if (!hasTrailingButton) addRowOnTab(e, index)
-		// Backspace on an empty note steps focus back to the tags field.
-		if (e.key === 'Backspace' && paymentsForms[index].note === '') {
-			e.preventDefault()
-			refs.tags[index]?.focus()
-		}
+	// Holding Backspace to clear a field stops there instead of running on into the previous one.
+	function stepBack(e: KeyboardEvent, previous: HTMLElement | null) {
+		e.preventDefault()
+		if (!e.repeat) previous?.focus()
 	}
 
-	// Backspace on an empty amount deletes the whole row
-	function amountKeydown(e: KeyboardEvent, index: number) {
-		if (e.key === 'Backspace' && (!paymentsForms[index].amount || paymentsForms[index].amount === 0)) {
-			if (index === 0) return // never delete the first row
-			e.preventDefault()
-			const prev = index - 1
-			removeRow(index)
-			queueMicrotask(() => refs.amount[prev]?.focus())
+	function noteKeydown(e: KeyboardEvent, index: number, hasTrailingButton: boolean) {
+		if (!hasTrailingButton) addRowOnTab(e, index)
+		if (e.key === 'Backspace' && paymentsForms[index].note === '') stepBack(e, refs.tags[index])
+	}
+
+	function amountKeydown(e: KeyboardEvent & { currentTarget: HTMLInputElement }, index: number) {
+		if (e.key === 'Backspace' && e.currentTarget.value === '') stepBack(e, refs.date[index])
+	}
+
+	let rowAboutToDelete = $state<number | null>(null)
+
+	// Backspace on the date marks the row, and a second press deletes it.
+	function dateKeydown(e: KeyboardEvent, index: number) {
+		if (e.key !== 'Backspace' || index === 0) {
+			rowAboutToDelete = null
+			return
 		}
+		e.preventDefault()
+		if (e.repeat) return
+		if (rowAboutToDelete !== index) {
+			rowAboutToDelete = index
+			return
+		}
+		refs.note[index - 1]?.focus()
+		removeRow(index)
 	}
 
 	async function saveAllCompleted() {
-		if (createPayments.pending > 0 || completeRows.length === 0) return
+		if (createPayments.pending > 0 || !canSave) return
+		const unfinishedAmount = refs.amount.find((input) => input?.ariaInvalid === 'true')
+		if (unfinishedAmount) return unfinishedAmount.focus()
 		await createPayments({
 			payments: completeRows.map((pf) => ({
-				amount: pf.amount,
+				amount: inMainCurrency(pf.amount),
+				foreignAmount: currency === MAIN_CURRENCY ? null : pf.amount,
 				note: pf.note,
 				tags: pf.tags,
 				date: pf.date.toDate(getLocalTimeZone())
@@ -124,7 +157,8 @@
 <svelte:window
 	onkeydown={(e) => {
 		if (e.key === 'n' && e.altKey) {
-			open = !open
+			if (open) open = false
+			else openForm()
 			e.preventDefault()
 			return
 		}
@@ -137,13 +171,13 @@
 />
 
 {#if showTrigger}
-	<Button type="button" onclick={() => (open = true)}>
+	<Button type="button" onclick={openForm}>
 		<PlusIcon size={15} /> Add Payments
 	</Button>
 {/if}
 {#snippet body()}
 	<div
-		class="hidden items-center gap-3 border-b border-border bg-muted px-7 py-3 md:grid md:grid-cols-[32px_190px_130px_1.4fr_1fr_32px]"
+		class="hidden items-center gap-3 border-b border-border bg-muted px-7 py-3 md:grid md:grid-cols-[32px_190px_170px_1.4fr_1fr_32px]"
 	>
 		<span></span>
 		<span class="font-mono text-xs font-semibold uppercase tracking-[0.04em] text-faint text-center">Date</span>
@@ -156,8 +190,19 @@
 	<div class="min-h-0 overflow-y-auto md:h-[35vh] md:max-h-[55vh]">
 		{#each paymentsForms as p, index (index)}
 			<div
-				class="grid grid-cols-[24px_1fr_1fr_32px] items-center gap-2 border-b border-border px-4 py-3 md:grid-cols-[32px_190px_130px_1.4fr_1fr_32px] md:gap-3 md:px-7 md:py-2"
+				class={[
+					'relative grid grid-cols-[24px_1fr_1fr_32px] items-center gap-2 border-b border-border px-4 py-3 transition-colors md:grid-cols-[32px_190px_170px_1.4fr_1fr_32px] md:gap-3 md:px-7 md:py-2',
+					rowAboutToDelete === index && 'bg-destructive/10'
+				]}
 			>
+				{#if rowAboutToDelete === index}
+					<span
+						role="status"
+						class="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-1/2 rounded-full bg-destructive px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-white"
+					>
+						Press ⌫ again to delete this row
+					</span>
+				{/if}
 				<span
 					class="col-[1] row-[1] text-center font-mono text-[11px] tracking-[0.04em] text-faint md:col-auto md:row-auto"
 				>
@@ -169,17 +214,18 @@
 					bind:ref={refs.date[index]}
 					class="col-[2/4] row-[1] w-full rounded-sm! border-transparent bg-muted! px-2.5! hover:bg-muted! md:bg-transparent! md:col-auto md:row-auto"
 					title={p.date.toString()}
+					onkeydown={(e) => dateKeydown(e, index)}
+					onblur={() => (rowAboutToDelete = null)}
 				/>
 
-				<input
-					type="number"
+				<AmountInput
 					bind:value={p.amount}
-					bind:this={refs.amount[index]}
-					placeholder="0"
-					step="any"
-					min="0"
+					bind:ref={refs.amount[index]}
+					{currency}
+					aria-label="Amount"
 					onkeydown={(e) => amountKeydown(e, index)}
-					class="col-[2] row-[2] w-full rounded-sm border border-transparent bg-muted px-2.5 py-2 text-right font-mono text-[13.5px] font-medium text-foreground hover:bg-muted md:col-auto md:row-auto md:bg-transparent"
+					class="col-[2] row-[2] md:col-auto md:row-auto"
+					inputClass="rounded-sm px-2.5 md:bg-transparent"
 				/>
 
 				<div class="col-[3/5] row-[2] min-w-0 rounded-sm bg-muted md:col-auto md:row-auto md:bg-transparent">
@@ -189,7 +235,7 @@
 						bind:trigger={refs.tags[index]}
 						triggerProps={{
 							onkeydown: (e) => {
-								if (e.key === 'Backspace') refs.amount[index]?.focus()
+								if (e.key === 'Backspace') stepBack(e, refs.amount[index])
 							}
 						}}
 					/>
@@ -231,10 +277,23 @@
 				Add Another Payment
 			</Button>
 			<BalanceSelect
-				bind:value={() => balanceId, (id) => (lastUsedBalance.current = id)}
+				bind:value={() => balanceId, (id) => (pickedBalanceId = id)}
 				label="Paid from"
 				class="flex-row items-center"
 			/>
+			{#if currency !== MAIN_CURRENCY}
+				<label class="flex items-center gap-2">
+					<span class="caption">1 {currency} in EGP</span>
+					<AmountInput
+						bind:value={() => rate, (value) => (lastRates.current = { ...lastRates.current, [currency]: value })}
+						decimals={4}
+						class="w-28"
+					/>
+				</label>
+				<span class="text-[13px] text-muted-foreground tabular-nums">
+					{rate ? `= ${formatMoney(inMainCurrency(completeAmountTotal))}` : 'Needed to save'}
+				</span>
+			{/if}
 		</div>
 	</div>
 
@@ -245,7 +304,7 @@
 		>
 			<div class="flex items-baseline gap-2">
 				<span class="font-display text-[22px] font-bold tracking-[-0.02em] text-background">
-					{formatMoney(completeAmountTotal)}
+					{formatMoney(completeAmountTotal, currency)}
 				</span>
 				<span class="hidden text-[13px] text-background/60 sm:inline">
 					{completeRows.length} payment{completeRows.length === 1 ? '' : 's'} ready to be saved
@@ -262,7 +321,7 @@
 			<Button
 				type="button"
 				class="h-[36px] gap-2 rounded-full px-[18px] text-[13.5px] font-semibold"
-				disabled={completeRows.length === 0 || createPayments.pending > 0}
+				disabled={!canSave || createPayments.pending > 0}
 				onclick={saveAllCompleted}
 			>
 				{#if createPayments.pending > 0}

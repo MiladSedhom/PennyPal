@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
 
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs))
@@ -12,15 +13,21 @@ export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, 'childre
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>
 export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null }
 
-const egp = new Intl.NumberFormat('en-US', {
-	style: 'currency',
-	currency: 'EGP',
-	trailingZeroDisplay: 'stripIfInteger'
-})
+const moneyFormats = new Map<Currency, Intl.NumberFormat>()
 
-/** Format an amount as EGP, e.g. 2150 -> "EGP 2,150" and 99.5 -> "EGP 99.50". */
-export function formatMoney(amount: number): string {
-	return egp.format(amount)
+/** Format an amount with its currency code, e.g. 2150 -> "EGP 2,150" and 99.5 -> "EGP 99.50". */
+export function formatMoney(amount: number, currency: Currency = MAIN_CURRENCY): string {
+	let format = moneyFormats.get(currency)
+	if (!format) {
+		format = new Intl.NumberFormat('en-US', {
+			style: 'currency',
+			currency,
+			currencyDisplay: 'code',
+			trailingZeroDisplay: 'stripIfInteger'
+		})
+		moneyFormats.set(currency, format)
+	}
+	return format.format(amount)
 }
 
 export function formatRelativeTime(date: Date, locale: string = 'en'): string {

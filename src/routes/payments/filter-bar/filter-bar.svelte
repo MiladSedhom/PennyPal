@@ -26,13 +26,28 @@
 	import TagToggle from './tag-toggle.svelte'
 	import { rankTags } from './tag-ranking'
 
-	let { filters }: { filters: PaymentFilters } = $props()
+	let {
+		filters,
+		showDateAndSort = true
+	}: {
+		filters: PaymentFilters
+		/** The calendar picks its own month and order. */
+		showDateAndSort?: boolean
+	} = $props()
+
+	const activeCount = $derived(filters.activeCount - (!showDateAndSort && filters.isDateRangeActive ? 1 : 0))
 
 	const tags = $derived(await getTags())
 	const balances = $derived(await getBalances())
 	const showBalanceFilter = $derived(balances.length > 0 || filters.isBalanceActive)
 	const { recentTags, biggestPayment } = $derived(await getPaymentTagsFilterOptions())
-	const rankedTags = $derived(rankTags(recentTags, tags, filters.tagIds))
+	const rankedTags = $derived(
+		rankTags(
+			recentTags,
+			tags,
+			filters.tagIds.filter((id) => id !== null)
+		)
+	)
 
 	const STATUS_OPTIONS: { key: RecurringStatusFilter; label: string }[] = [
 		{ key: 'all', label: 'All' },
@@ -110,15 +125,17 @@
 	</div>
 
 	<div class="hidden md:contents">
-		<FilterPill
-			icon={CalendarIcon}
-			label={dateRangeLabel(filters.dateRange)}
-			active={filters.isDateRangeActive}
-			onclear={filters.clearDateRange}
-			contentClass="w-auto p-2"
-		>
-			<DateFilter {filters} months={2} />
-		</FilterPill>
+		{#if showDateAndSort}
+			<FilterPill
+				icon={CalendarIcon}
+				label={dateRangeLabel(filters.dateRange)}
+				active={filters.isDateRangeActive}
+				onclear={filters.clearDateRange}
+				contentClass="w-auto p-2"
+			>
+				<DateFilter {filters} months={2} />
+			</FilterPill>
+		{/if}
 		<FilterPill
 			icon={WalletIcon}
 			label={amountRangeLabel(filters.amountRange)}
@@ -136,7 +153,7 @@
 				onclear={filters.clearBalances}
 				contentClass="w-auto max-w-[320px] p-3"
 			>
-				<BalanceFilter {filters} {balances} />
+				<BalanceFilter bind:balanceIds={filters.balanceIds} {balances} />
 			</FilterPill>
 		{/if}
 		<FilterPill
@@ -148,9 +165,11 @@
 		>
 			{@render statusOptions()}
 		</FilterPill>
-		<FilterPill icon={ArrowDownUpIcon} label="Sort: {sortLabel}" active contentClass="w-auto p-3">
-			{@render sortOptions()}
-		</FilterPill>
+		{#if showDateAndSort}
+			<FilterPill icon={ArrowDownUpIcon} label="Sort: {sortLabel}" active contentClass="w-auto p-3">
+				{@render sortOptions()}
+			</FilterPill>
+		{/if}
 	</div>
 
 	<Drawer.Root>
@@ -162,16 +181,16 @@
 					size="sm"
 					class={[
 						'rounded-full text-[12.5px] font-semibold md:hidden',
-						filters.activeCount > 0 ? 'text-foreground' : 'text-muted-foreground'
+						activeCount > 0 ? 'text-foreground' : 'text-muted-foreground'
 					]}
 				>
 					<SlidersHorizontalIcon class="size-3.5" />
 					Filters
-					{#if filters.activeCount > 0}
+					{#if activeCount > 0}
 						<span
 							class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground [text-box:trim-both_cap_alphabetic]"
 						>
-							{filters.activeCount}
+							{activeCount}
 						</span>
 					{/if}
 				</Button>
@@ -182,14 +201,16 @@
 				<Drawer.Title>Filters</Drawer.Title>
 			</Drawer.Header>
 			<div class="flex min-h-0 flex-col gap-6 overflow-y-auto px-4 pb-2">
-				<section>
-					<span class="caption mb-2.5 block">Sort by</span>
-					{@render sortOptions()}
-				</section>
-				<section data-vaul-no-drag>
-					<span class="caption mb-2.5 block">Date</span>
-					<DateFilter {filters} calendarClass="mx-auto w-fit p-0 [--cell-size:--spacing(11)]" />
-				</section>
+				{#if showDateAndSort}
+					<section>
+						<span class="caption mb-2.5 block">Sort by</span>
+						{@render sortOptions()}
+					</section>
+					<section data-vaul-no-drag>
+						<span class="caption mb-2.5 block">Date</span>
+						<DateFilter {filters} calendarClass="mx-auto w-fit p-0 [--cell-size:--spacing(11)]" />
+					</section>
+				{/if}
 				<section data-vaul-no-drag>
 					<span class="caption mb-2.5 block">Amount</span>
 					<AmountFilter {filters} largestPayment={biggestPayment} />
@@ -197,7 +218,7 @@
 				{#if showBalanceFilter}
 					<section>
 						<span class="caption mb-2.5 block">Balance</span>
-						<BalanceFilter {filters} {balances} />
+						<BalanceFilter bind:balanceIds={filters.balanceIds} {balances} />
 					</section>
 				{/if}
 				<section>
@@ -206,7 +227,7 @@
 				</section>
 				<section>
 					<span class="caption mb-2.5 block">Tags</span>
-					<TagFilter {filters} tags={[...rankedTags.primary, ...rankedTags.overflow]} />
+					<TagFilter {filters} tags={[...rankedTags.primary, ...rankedTags.overflow]} showNoTag />
 				</section>
 			</div>
 			<Drawer.Footer class="flex-row gap-2 border-t border-border">
@@ -222,14 +243,13 @@
 </div>
 
 <div class="mt-3.5 hidden flex-wrap items-center gap-2 md:flex">
-	<ToggleGroup.Root
-		type="multiple"
-		aria-label="Top tags"
-		bind:value={() => filters.tagIds.map(String), (ids) => (filters.tagIds = ids.map(Number))}
-	>
+	<ToggleGroup.Root type="multiple" aria-label="Top tags" bind:value={filters.tagKeys}>
 		{#each rankedTags.primary as tag (tag.id)}
 			<TagToggle {tag} />
 		{/each}
+		{#if tags.length > 0 || filters.tagIds.length > 0}
+			<ToggleGroup.Item value="none">No tag</ToggleGroup.Item>
+		{/if}
 	</ToggleGroup.Root>
 
 	{#if rankedTags.overflow.length > 0}

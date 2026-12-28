@@ -1,5 +1,8 @@
 <script lang="ts">
 	import ResponsiveDialog from '#lib/components/pp/responsive-dialog.svelte'
+	import * as Select from '#lib/components/ui/select/index.js'
+	import { CURRENCIES, MAIN_CURRENCY, type Currency } from '#lib/currencies.js'
+	import AmountInput from '#lib/components/amount-input.svelte'
 	import DatePicker from '#lib/components/ui/date-picker/date-picker.svelte'
 	import { Button } from '#lib/components/ui/button/index.js'
 	import { createBalance, updateBalance } from '#lib/remote/balances.remote.js'
@@ -8,6 +11,7 @@
 	type Balance = {
 		id: number
 		name: string
+		currency: Currency
 		startingAmount: number
 		startsAt: Date
 		moneyIn: number
@@ -26,6 +30,8 @@
 	const editing = $derived(balance !== null && balance !== 'new' ? balance : null)
 
 	let name = $derived(editing?.name ?? '')
+	let currency = $derived<Currency>(editing?.currency ?? MAIN_CURRENCY)
+	const currencyNames = new Intl.DisplayNames('en', { type: 'currency' })
 	let startingAmount = $derived<number | null>(editing?.startingAmount ?? null)
 	const savedStartDate = $derived(editing && toCalendarDate(fromDate(editing.startsAt, getLocalTimeZone())))
 	let startDate = $derived<DateValue>(savedStartDate ?? today(getLocalTimeZone()))
@@ -33,16 +39,16 @@
 	const toCents = (amount: number) => Math.round(amount * 100) / 100
 	const changeSinceStart = $derived(editing ? editing.moneyIn - editing.moneyOut : 0)
 
-	const canSave = $derived(name.trim() !== '' && typeof startingAmount === 'number')
+	const canSave = $derived(name.trim() !== '' && startingAmount !== null)
 	let saving = $state(false)
 
 	async function save() {
-		if (!balance || typeof startingAmount !== 'number' || !canSave) return
+		if (!balance || startingAmount === null || !canSave) return
 		saving = true
 		try {
 			const values = { name, startingAmount, startsAt: startDate.toDate(getLocalTimeZone()) }
 			if (editing) await updateBalance({ id: editing.id, ...values })
-			else await createBalance(values)
+			else await createBalance({ ...values, currency })
 			onclose()
 		} finally {
 			saving = false
@@ -73,6 +79,26 @@
 			/>
 		</label>
 
+		{#if !editing}
+			<div class="flex flex-col gap-1.5">
+				<span class="caption">Currency</span>
+				<Select.Root type="single" bind:value={currency}>
+					<Select.Trigger
+						aria-label="Currency"
+						class="w-full rounded-[10px] border-transparent bg-muted text-[13.5px] font-medium"
+					>
+						{currency} · {currencyNames.of(currency)}
+					</Select.Trigger>
+					<Select.Content class="max-h-72 rounded-xl border-none bg-card shadow-xl">
+						{#each CURRENCIES as code (code)}
+							<Select.Item value={code} label="{code} · {currencyNames.of(code)}" />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				<span class="text-[12px] text-faint">You can't change this later.</span>
+			</div>
+		{/if}
+
 		<div class="flex flex-col gap-1.5">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="flex flex-col gap-1.5">
@@ -84,14 +110,8 @@
 					/>
 				</div>
 				<label class="flex flex-col gap-1.5">
-					<span class="caption">Starting amount (EGP)</span>
-					<input
-						type="number"
-						bind:value={startingAmount}
-						step="any"
-						placeholder="0"
-						class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
-					/>
+					<span class="caption">Starting amount ({currency})</span>
+					<AmountInput bind:value={startingAmount} {currency} />
 				</label>
 			</div>
 			<span class="text-[12px] text-faint">
@@ -101,16 +121,13 @@
 
 		{#if savedStartDate && isSameDay(startDate, savedStartDate)}
 			<label class="flex flex-col gap-1.5">
-				<span class="caption">In it right now (EGP)</span>
-				<input
-					type="number"
+				<span class="caption">In it right now ({currency})</span>
+				<AmountInput
+					{currency}
 					bind:value={
-						() => (typeof startingAmount === 'number' ? toCents(startingAmount + changeSinceStart) : null),
-						(current) => (startingAmount = typeof current === 'number' ? toCents(current - changeSinceStart) : null)
+						() => (startingAmount === null ? null : toCents(startingAmount + changeSinceStart)),
+						(current) => (startingAmount = current === null ? null : toCents(current - changeSinceStart))
 					}
-					step="any"
-					placeholder="0"
-					class="w-full rounded-[10px] border border-transparent bg-muted px-3 py-2 text-right font-mono text-[13.5px] font-medium text-foreground"
 				/>
 				<span class="text-[12px] text-faint">
 					If this doesn't match the real amount, type the real one and the starting amount follows.
