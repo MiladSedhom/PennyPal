@@ -7,7 +7,7 @@
 		value = $bindable(null),
 		label,
 		optional = true,
-		placeholder = 'Choose a balance',
+		placeholder = optional ? 'Not from a balance' : 'Choose a balance',
 		class: className
 	}: {
 		value?: number | null
@@ -30,10 +30,7 @@
 		>
 			<Select.Trigger
 				aria-label={label}
-				class={cn(
-					'w-full min-w-[160px] rounded-[10px] border-transparent bg-muted text-[13.5px] font-medium',
-					!selectedName && 'text-muted-foreground'
-				)}
+				class="w-full min-w-[160px] rounded-[10px] border-transparent bg-muted text-[13.5px] font-medium"
 			>
 				{selectedName ?? placeholder}
 			</Select.Trigger>
@@ -41,9 +38,14 @@
 				{#each balances as b (b.id)}
 					<Select.Item value={String(b.id)} label={b.name} />
 				{/each}
-				{#if optional && selectedName}
+				{#if optional}
 					<Select.Separator />
-					<Select.Item value="none" label="Don't use a balance" class="text-muted-foreground" />
+					<Select.Item value="none" label={placeholder}>
+						<div>
+							{placeholder}
+							<div class="text-[12px] text-muted-foreground">Your balances stay the same</div>
+						</div>
+					</Select.Item>
 				{/if}
 			</Select.Content>
 		</Select.Root>
