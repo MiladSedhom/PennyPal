@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { page } from '$app/state'
+	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { toggleMode } from 'mode-watcher'
 	import SunIcon from '@lucide/svelte/icons/sun'
 	import MoonIcon from '@lucide/svelte/icons/moon'
 	import LogOutIcon from '@lucide/svelte/icons/log-out'
 	import MenuIcon from '@lucide/svelte/icons/menu'
+	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
+	import UserIcon from '@lucide/svelte/icons/user'
 	import { getSessionUser, logout } from '#lib/remote/auth.remote.js'
 	import Button from '#lib/components/ui/button/button.svelte'
 	import * as Drawer from '#lib/components/ui/drawer/index.js'
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js'
 
 	const nav = [
 		{ id: 'dashboard', label: 'Dashboard', path: '/' as const },
@@ -35,6 +39,7 @@
 	)
 
 	let menuOpen = $state(false)
+	let logoutForm = $state<HTMLFormElement>()
 </script>
 
 {#if loggedInUser}
@@ -71,24 +76,26 @@
 					<SunIcon class="h-4 w-4 scale-in dark:scale-out-reverse" />
 					<MoonIcon class="absolute h-4 w-4 scale-out dark:scale-in" />
 				</Button>
-				<form {...logout}>
-					<Button
-						variant="ghost"
-						type="submit"
-						class="inline-flex h-9.5 w-9.5 items-center justify-center rounded-full bg-card text-foreground"
-						aria-label="Log out"
-					>
-						<LogOutIcon class="h-4 w-4" />
-					</Button>
-				</form>
-				<Button
-					variant="ghost"
-					href={resolve('account')}
-					class="inline-flex h-9.5 w-9.5 items-center justify-center rounded-full bg-muted text-md font-bold text-foreground no-underline font-display"
-					aria-label="Account"
-				>
-					{initials}
-				</Button>
+				<form {...logout} bind:this={logoutForm} hidden></form>
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								class="h-9.5 gap-1 rounded-full bg-muted font-display text-md font-bold text-foreground"
+								aria-label="Account menu"
+							>
+								{initials}
+								<ChevronDownIcon class="size-3.5 text-muted-foreground" />
+							</Button>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end">
+						<DropdownMenu.Item onSelect={() => goto(resolve('/account'))}><UserIcon /> Account</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => logoutForm?.requestSubmit()}><LogOutIcon /> Log out</DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
 			</div>
 
 			<Drawer.Root bind:open={menuOpen} direction="right">

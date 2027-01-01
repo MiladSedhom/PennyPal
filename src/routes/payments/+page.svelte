@@ -53,6 +53,10 @@
 		sort: filters.sortKey,
 		dir: filters.sortDir
 	})
+	// The calendar ignores the date range, so it doesn't count there.
+	const calendarFilterCount = $derived(
+		filters.activeCount - (filters.isDateRangeActive ? 1 : 0) + (filters.search ? 1 : 0)
+	)
 
 	const pageData = $derived(await getPaymentsPage(args))
 	const tags = $derived(await getTags())
@@ -122,15 +126,16 @@
 	</div>
 
 	<div class="mb-4">
-		<PaymentsFilterBar {filters} showDateAndSort={view !== 'calendar'} />
+		<PaymentsFilterBar {filters} showDateAndSort={view !== 'calendar'}>
+			<ViewSwitcher bind:view={() => view, (next) => (view = savedView.current = next)} />
+		</PaymentsFilterBar>
 	</div>
-
-	<ViewSwitcher bind:view={() => view, (next) => (view = savedView.current = next)} />
 
 	{#if view === 'calendar'}
 		<CalendarView
 			bind:this={calendar}
 			filters={matching}
+			activeFilters={calendarFilterCount}
 			onedit={(r) => (editing = r)}
 			ondelete={confirmDelete}
 			onconfirm={confirmRow}

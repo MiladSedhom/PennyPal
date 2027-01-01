@@ -143,6 +143,8 @@ export const logout = form('unchecked', async () => {
 		await auth.invalidateSession(event.locals.session.id)
 		auth.deleteSessionTokenCookie(event)
 		event.locals.user = null
+		// Updating a query here stops the client from reloading the page's data, which needs a login.
+		getSessionUser().set(null)
 	}
 
 	return redirect(302, '/login')
