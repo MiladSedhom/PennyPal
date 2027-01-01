@@ -20,13 +20,13 @@
 <ToggleGroup.Root
 	type="single"
 	aria-label="View"
-	class="w-full gap-0 rounded-full bg-muted p-1 md:ml-auto md:w-auto"
+	class="w-full gap-0 rounded-full bg-muted p-0.5 md:ml-auto md:p-1 md:w-auto"
 	bind:value={() => view, (key) => key && (view = key as View)}
 >
 	{#each VIEWS as { key, label, Icon } (key)}
 		<ToggleGroup.Item
 			value={key}
-			class="flex-1 bg-transparent shadow-none hover:bg-transparent data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:hover:bg-background"
+			class="h-9 flex-1 md:h-7 bg-transparent shadow-none hover:bg-transparent data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:hover:bg-background"
 		>
 			<Icon />
 			{label}

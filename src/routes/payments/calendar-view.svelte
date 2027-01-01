@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { settled } from 'svelte'
+	import { prefersReducedMotion } from 'svelte/motion'
 	import {
 		DateFormatter,
 		endOfMonth,
@@ -35,6 +37,7 @@
 
 	const LOCALE = 'en-US'
 	const FIRST_SHOWN = 5
+	const REVEAL_GAP = 16
 	const SHADES = [
 		{ from: 0, shade: 7, label: 'Under 300' },
 		{ from: 300, shade: 16, label: '300 to 999' },
@@ -57,12 +60,12 @@
 	let month = $state(startOfMonth(today(zone)))
 	let showAll = $state(false)
 
-	const days = $derived.by(() => {
+	function daysOf(month: CalendarDate) {
 		const list: CalendarDate[] = []
 		const last = endOfWeek(endOfMonth(month), LOCALE)
 		for (let day = startOfWeek(month, LOCALE); day.compare(last) <= 0; day = day.add({ days: 1 })) list.push(day)
 		return list
-	})
+	}
 
 	const between = (from: CalendarDate, before: CalendarDate) => ({
 		...filters,
@@ -92,6 +95,13 @@
 	const shownRows = $derived(showAll ? selectedDay.rows : selectedDay.rows.slice(0, FIRST_SHOWN))
 	const hiddenRows = $derived(selectedDay.rows.slice(shownRows.length))
 
+	const isMonthStale = $derived($state.eager(month) !== month)
+	const isDayStale = $derived($state.eager(selected) !== selected)
+	// The delay keeps fast responses from flickering.
+	const fadeWhen = (stale: boolean) => ['transition-opacity', stale && 'opacity-40 delay-150']
+
+	let panel = $state<HTMLElement>()
+
 	const shadeOf = (total: number) => SHADES.findLast((step) => total >= step.from)?.shade ?? 0
 	const countLabel = (count: number) => `${count} payment${count === 1 ? '' : 's'}`
 
@@ -103,6 +113,22 @@
 	function select(day: CalendarDate) {
 		selected = day
 		showAll = false
+	}
+
+	async function selectAndReveal(day: CalendarDate, cell: HTMLElement) {
+		select(day)
+		await settled()
+		if (!panel || selected !== day) return
+
+		const cellBox = cell.getBoundingClientRect()
+		const panelBox = panel.getBoundingClientRect()
+		const isBelowCalendar = panelBox.top > cellBox.bottom
+		const hidden = panelBox.bottom + REVEAL_GAP - window.innerHeight
+		const room = cellBox.top - REVEAL_GAP
+		const distance = Math.min(hidden, room)
+		if (isBelowCalendar && distance > 0) {
+			window.scrollBy({ top: distance, behavior: prefersReducedMotion.current ? 'auto' : 'smooth' })
+		}
 	}
 
 	function show(next: CalendarDate) {
@@ -133,9 +159,9 @@
 				<ChevronRightIcon />
 			</Button>
 			<h2 class="ml-1 font-display text-[19px] font-semibold tracking-[-0.02em]" aria-live="polite">
-				{monthFormat.format(month.toDate(zone))}
+				{monthFormat.format($state.eager(month).toDate(zone))}
 			</h2>
-			{#if !isSameMonth(month, today(zone))}
+			{#if !isSameMonth($state.eager(month), today(zone))}
 				<Button
 					variant="secondary"
 					size="sm"
@@ -151,24 +177,26 @@
 						? 'Total spent'
 						: `Total spent · ${activeFilters} filter${activeFilters === 1 ? '' : 's'} on`}
 				</div>
-				<div class="font-display text-[19px] leading-tight font-bold tabular-nums">{formatMoney(sumOf(amounts))}</div>
+				<div class={['font-display text-[19px] leading-tight font-bold tabular-nums', fadeWhen(isMonthStale)]}>
+					{formatMoney(sumOf(amounts))}
+				</div>
 			</div>
 		</div>
 
 		<div class="grid grid-cols-7">
-			{#each days.slice(0, 7) as day (day.toString())}
+			{#each daysOf(month).slice(0, 7) as day (day.toString())}
 				<div class="border-b border-border px-1.5 py-2 text-xs font-semibold text-faint md:px-2.5">
 					{weekdayFormat.format(day.toDate(zone))}
 				</div>
 			{/each}
-			{#each days as day (day.toString())}
-				{#if isSameMonth(day, month)}
+			{#each daysOf($state.eager(month)) as day (day.toString())}
+				{#if isSameMonth(day, $state.eager(month))}
 					{@const spent = byDay.get(day.toString())}
-					{@const isSelected = day.compare(selected) === 0}
+					{@const isSelected = day.compare($state.eager(selected)) === 0}
 					{@const isToday = day.compare(today(zone)) === 0}
 					<button
 						type="button"
-						onclick={() => select(day)}
+						onclick={(event) => selectAndReveal(day, event.currentTarget)}
 						aria-pressed={isSelected}
 						aria-label="{dayFormat.format(day.toDate(zone))}, {spent
 							? `${formatMoney(spent.total)}, ${countLabel(spent.count)}`
@@ -223,15 +251,21 @@
 		</div>
 	</section>
 
-	<aside aria-label="Selected day" class="overflow-hidden rounded-card border border-border bg-card">
+	<aside bind:this={panel} aria-label="Selected day" class="overflow-hidden rounded-card border border-border bg-card">
 		<div class="flex items-start justify-between gap-3 bg-muted px-4 py-3">
 			<div>
-				<h2 class="font-display text-base font-semibold tracking-[-0.02em]">{formatDayHeader(selected.toString())}</h2>
-				<div class="caption">{selectedDay.total === 0 ? 'No payments' : countLabel(selectedDay.total)}</div>
+				<h2 class="font-display text-base font-semibold tracking-[-0.02em]">
+					{formatDayHeader($state.eager(selected).toString())}
+				</h2>
+				<div class={['caption', fadeWhen(isDayStale)]}>
+					{selectedDay.total === 0 ? 'No payments' : countLabel(selectedDay.total)}
+				</div>
 			</div>
-			<div class="font-display text-base font-bold whitespace-nowrap tabular-nums">{formatMoney(selectedDay.sum)}</div>
+			<div class={['font-display text-base font-bold whitespace-nowrap tabular-nums', fadeWhen(isDayStale)]}>
+				{formatMoney(selectedDay.sum)}
+			</div>
 		</div>
-		<ul>
+		<ul class={fadeWhen(isDayStale)} aria-busy={isDayStale}>
 			{#each shownRows as row (row.id)}
 				<li class={['flex items-start gap-2 border-t border-border py-2.5 pr-2 pl-4', !row.confirmed && 'bg-warn/5']}>
 					<div class="flex min-w-0 flex-1 flex-col items-start gap-1.5">
