@@ -8,7 +8,7 @@
 	import SheetIcon from '@lucide/svelte/icons/sheet'
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days'
 
-	let { view = $bindable() }: { view: View } = $props()
+	let { view = $bindable(), class: className }: { view: View; class?: string } = $props()
 
 	const VIEWS = [
 		{ key: 'list', label: 'List', Icon: ListIcon },
@@ -20,7 +20,7 @@
 <ToggleGroup.Root
 	type="single"
 	aria-label="View"
-	class="mb-4"
+	class={className}
 	bind:value={() => view, (key) => key && (view = key as View)}
 >
 	{#each VIEWS as { key, label, Icon } (key)}

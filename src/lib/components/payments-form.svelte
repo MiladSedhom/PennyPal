@@ -62,7 +62,7 @@
 	}
 
 	// Rows left over from closing without saving keep the balance they were typed for.
-	export function openForm() {
+	function openForm() {
 		const isUntouched = paymentsForms.every((p) => p.amount === null && p.tags.length === 0 && p.note === '')
 		if (isUntouched) pickedBalanceId = defaultBalanceId
 		open = true

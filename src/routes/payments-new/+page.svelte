@@ -1,10 +1,8 @@
 <script lang="ts">
-	import './theme.css'
 	import { onMount } from 'svelte'
 	import { PersistedState, watch } from 'runed'
 	import type { PaginationState } from '@tanstack/table-core'
 	import CheckIcon from '@lucide/svelte/icons/check'
-	import PlusIcon from '@lucide/svelte/icons/plus'
 	import { dialogs } from '#lib/components/pp/confirm-dialog/index.js'
 	import PaymentEditDialog from '#lib/components/payment-edit-dialog.svelte'
 	import PaymentsForm from '#lib/components/payments-form.svelte'
@@ -23,9 +21,9 @@
 	import { formatRowDate, type Row } from '../payments/payments-format'
 	import PaymentsTable from '../payments/payments-table.svelte'
 	import SheetView from '../payments/sheet-view.svelte'
-	import type { View } from '../payments/view-switcher.svelte'
+	import PaymentsFilterBar from '../payments/filter-bar/filter-bar.svelte'
+	import ViewSwitcher, { type View } from '../payments/view-switcher.svelte'
 	import Calendar from './calendar.svelte'
-	import FilterBar from './filter-bar.svelte'
 
 	const filters = new PaymentFilters()
 	let pagination = $state<PaginationState>({ pageIndex: 0, pageSize: 25 })
@@ -35,7 +33,6 @@
 	onMount(() => (view = savedView.current))
 
 	let calendar = $state<ReturnType<typeof Calendar>>()
-	let paymentsForm = $state<ReturnType<typeof PaymentsForm>>()
 	let editing = $state<Row | null>(null)
 
 	const matching = $derived({
@@ -106,41 +103,35 @@
 </script>
 
 <svelte:head>
-	<title>Payments (new design) · PennyPal</title>
-	<link
-		href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600&display=swap"
-		rel="stylesheet"
-	/>
+	<title>Payments (new) · PennyPal</title>
 </svelte:head>
 
-<div data-payments-redesign class="mx-auto flex max-w-[1280px] flex-col gap-[18px] px-4 pt-7 pb-10 text-sm md:px-8">
-	<div class="flex flex-wrap items-center justify-between gap-4">
-		<h1 class="text-3xl font-semibold tracking-[-0.02em]">Payments</h1>
-		<div class="flex flex-wrap gap-2.5">
+<div class="p-4 md:p-10 md:pt-4">
+	<div class="mb-4 flex items-end justify-between">
+		<h1 class="font-display text-xl font-bold tracking-[-0.03em] text-foreground md:text-2xl">Payments</h1>
+		<div class="flex flex-wrap justify-end gap-2.5">
 			{#if filters.status === 'pending' && pageData.total > 0}
-				<Button
-					variant="outline"
-					onclick={confirmAllPending}
-					class="h-11 rounded-[10px] border-input px-3.5 shadow-none"
-				>
-					<CheckIcon /> Confirm all ({pageData.total})
+				<Button variant="secondary" onclick={confirmAllPending} class="rounded-full">
+					<CheckIcon class="size-4" /> Confirm all ({pageData.total})
 				</Button>
 			{/if}
-			<Button
-				onclick={() => paymentsForm?.openForm()}
-				class="h-11 rounded-[10px] px-4.5 font-semibold shadow-none has-[>svg]:px-4.5"
-			>
-				<PlusIcon strokeWidth={2.5} /> Add payments
-			</Button>
+			<PaymentsForm onsaved={refreshPayments} />
 		</div>
 	</div>
 
-	<FilterBar {filters} bind:view={() => view, (next) => (view = savedView.current = next)} />
+	<div class="mb-4">
+		<PaymentsFilterBar {filters} showDateAndSort={view !== 'calendar'}>
+			<ViewSwitcher
+				class="md:border-l md:border-border md:pl-3"
+				bind:view={() => view, (next) => (view = savedView.current = next)}
+			/>
+		</PaymentsFilterBar>
+	</div>
 
 	{#if view === 'calendar'}
 		<Calendar bind:this={calendar} filters={matching} activeFilters={calendarFilterCount} {...rowActions} />
 	{:else}
-		<div class="overflow-hidden rounded-card border border-border bg-background">
+		<div class="overflow-hidden rounded-card border border-border bg-card">
 			{#if view === 'list'}
 				<PaymentsTable {filters} rows={pageData.rows} {...rowActions} />
 			{:else}
@@ -151,5 +142,4 @@
 	{/if}
 </div>
 
-<PaymentsForm bind:this={paymentsForm} showTrigger={false} onsaved={refreshPayments} />
 <PaymentEditDialog payment={editing} {tags} onclose={() => (editing = null)} onsaved={refreshPayments} />

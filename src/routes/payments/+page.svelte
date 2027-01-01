@@ -125,7 +125,7 @@
 		<PaymentsFilterBar {filters} showDateAndSort={view !== 'calendar'} />
 	</div>
 
-	<ViewSwitcher bind:view={() => view, (next) => (view = savedView.current = next)} />
+	<ViewSwitcher class="mb-4" bind:view={() => view, (next) => (view = savedView.current = next)} />
 
 	{#if view === 'calendar'}
 		<CalendarView
