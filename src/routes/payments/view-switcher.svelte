@@ -4,9 +4,9 @@
 
 <script lang="ts">
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js'
+	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days'
 	import ListIcon from '@lucide/svelte/icons/list'
 	import SheetIcon from '@lucide/svelte/icons/sheet'
-	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days'
 
 	let { view = $bindable() }: { view: View } = $props()
 
@@ -20,10 +20,16 @@
 <ToggleGroup.Root
 	type="single"
 	aria-label="View"
-	class="mb-4"
+	class="w-full gap-0 rounded-full bg-muted p-1 md:ml-auto md:w-auto"
 	bind:value={() => view, (key) => key && (view = key as View)}
 >
 	{#each VIEWS as { key, label, Icon } (key)}
-		<ToggleGroup.Item value={key}><Icon /> {label}</ToggleGroup.Item>
+		<ToggleGroup.Item
+			value={key}
+			class="flex-1 bg-transparent shadow-none hover:bg-transparent data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:hover:bg-background"
+		>
+			<Icon />
+			{label}
+		</ToggleGroup.Item>
 	{/each}
 </ToggleGroup.Root>

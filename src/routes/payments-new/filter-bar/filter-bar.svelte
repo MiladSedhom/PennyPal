@@ -18,7 +18,7 @@
 	import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal'
 
 	import type { PaymentFilters, RecurringStatusFilter, SortKey } from '../../payments/filters.svelte'
-	import ViewSwitcher, { type View } from '../view-switcher.svelte'
+	import ViewSwitcher, { type View } from '../../payments/view-switcher.svelte'
 	import FilterPill from './filter-pill.svelte'
 	import DateFilter, { dateRangeLabel } from '../../payments/filter-bar/date-filter.svelte'
 	import AmountFilter, { amountRangeLabel } from '../../payments/filter-bar/amount-filter.svelte'

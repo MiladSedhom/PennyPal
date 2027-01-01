@@ -21,9 +21,9 @@
 	import { formatRowDate, type Row } from '../payments/payments-format'
 	import PaymentsTable from '../payments/payments-table.svelte'
 	import SheetView from '../payments/sheet-view.svelte'
-	import Calendar from './calendar.svelte'
+	import Calendar from '../payments/calendar-view.svelte'
 	import FilterBar from './filter-bar/filter-bar.svelte'
-	import type { View } from './view-switcher.svelte'
+	import type { View } from '../payments/view-switcher.svelte'
 
 	const filters = new PaymentFilters()
 	let pagination = $state<PaginationState>({ pageIndex: 0, pageSize: 25 })
