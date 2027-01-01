@@ -36,10 +36,10 @@
 	const LOCALE = 'en-US'
 	const FIRST_SHOWN = 5
 	const SHADES = [
-		{ from: 0, shade: 15, label: 'Under 300' },
-		{ from: 300, shade: 30, label: '300 to 999' },
-		{ from: 1000, shade: 45, label: '1,000 to 1,999' },
-		{ from: 2000, shade: 60, label: '2,000 or more' }
+		{ from: 0, shade: 7, label: 'Under 300' },
+		{ from: 300, shade: 16, label: '300 to 999' },
+		{ from: 1000, shade: 30, label: '1,000 to 1,999' },
+		{ from: 2000, shade: 45, label: '2,000 or more' }
 	]
 
 	const zone = getLocalTimeZone()
@@ -164,22 +164,24 @@
 			{#each days as day (day.toString())}
 				{#if isSameMonth(day, month)}
 					{@const spent = byDay.get(day.toString())}
+					{@const isSelected = day.compare(selected) === 0}
+					{@const isToday = day.compare(today(zone)) === 0}
 					<button
 						type="button"
 						onclick={() => select(day)}
-						aria-pressed={day.compare(selected) === 0}
+						aria-pressed={isSelected}
 						aria-label="{dayFormat.format(day.toDate(zone))}, {spent
 							? `${formatMoney(spent.total)}, ${countLabel(spent.count)}`
 							: 'no payments'}"
 						style:--shade="{spent ? shadeOf(spent.total) : 0}%"
-						class="hatched flex min-h-16 min-w-0 flex-col items-start border-r border-b border-border bg-[length:100%_1.75rem] bg-no-repeat px-1.5 text-left outline-offset-[-2px] hover:inset-ring hover:inset-ring-foreground/30 aria-pressed:inset-ring-2 aria-pressed:inset-ring-foreground md:min-h-24 md:px-2.5 [&:nth-child(7n)]:border-r-0"
+						class="flex min-h-16 min-w-0 flex-col items-start border-r border-b border-border bg-[color-mix(in_oklab,var(--primary)_var(--shade),transparent)] px-1.5 text-left outline-offset-[-2px] hover:inset-ring hover:inset-ring-chart aria-pressed:inset-ring-2 aria-pressed:inset-ring-chart md:min-h-24 md:px-2.5 [&:nth-child(7n)]:border-r-0"
 					>
 						<span class="flex h-7 items-center">
 							<span
 								class={[
 									'text-xs font-semibold',
-									day.compare(today(zone)) === 0 &&
-										'-ml-1 inline-flex size-5.5 items-center justify-center rounded-full bg-foreground text-background'
+									(isSelected || isToday) && '-ml-1 inline-flex size-5.5 items-center justify-center rounded-full',
+									isSelected ? 'bg-chart text-white' : isToday && 'bg-foreground text-background'
 								]}
 							>
 								{day.day}
@@ -192,7 +194,9 @@
 							<span class="mt-2 hidden max-w-full truncate text-base leading-5 font-semibold tabular-nums md:block">
 								{amountFormat.format(spent.total)}
 							</span>
-							<span class="mt-0.5 hidden text-[11.5px] text-muted-foreground md:block">{countLabel(spent.count)}</span>
+							<span class="mt-0.5 hidden text-[11.5px] text-muted-foreground md:block dark:text-foreground/85"
+								>{countLabel(spent.count)}</span
+							>
 						{/if}
 					</button>
 				{:else}
@@ -211,7 +215,7 @@
 						aria-label={label}
 						title={label}
 						style:--shade="{shade}%"
-						class="hatched size-4 rounded-[4px] border border-border"
+						class="size-4 rounded-[4px] border border-border bg-[color-mix(in_oklab,var(--primary)_var(--shade),transparent)]"
 					></span>
 				{/each}
 				<span>more</span>
@@ -229,8 +233,8 @@
 		</div>
 		<ul>
 			{#each shownRows as row (row.id)}
-				<li class={['flex items-start gap-2 border-t border-border py-3 pr-2 pl-4', !row.confirmed && 'bg-warn/5']}>
-					<div class="flex min-w-0 flex-1 flex-col items-start gap-2">
+				<li class={['flex items-start gap-2 border-t border-border py-2.5 pr-2 pl-4', !row.confirmed && 'bg-warn/5']}>
+					<div class="flex min-w-0 flex-1 flex-col items-start gap-1.5">
 						<span class="flex max-w-full items-center gap-1.5 text-sm">
 							{#if row.note}
 								<span dir="auto" class="min-w-0 font-medium break-words">{row.note}</span>
@@ -273,15 +277,3 @@
 		{/if}
 	</aside>
 </div>
-
-<style>
-	.hatched {
-		--gap: color-mix(in oklab, var(--primary) calc(var(--shade) / 3), transparent);
-		background-image: repeating-linear-gradient(
-			135deg,
-			var(--gap) 0 1.4px,
-			color-mix(in oklab, var(--primary) var(--shade), transparent) 2.2px 3.5px,
-			var(--gap) 4.3px 5.657px
-		);
-	}
-</style>

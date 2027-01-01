@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte'
 	import * as Popover from '#lib/components/ui/popover/index.js'
 	import * as Drawer from '#lib/components/ui/drawer/index.js'
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js'
@@ -29,14 +28,11 @@
 
 	let {
 		filters,
-		showDateAndSort = true,
-		children
+		showDateAndSort = true
 	}: {
 		filters: PaymentFilters
 		/** The calendar picks its own month and order. */
 		showDateAndSort?: boolean
-		/** Shown at the end of the filter row. */
-		children?: Snippet
 	} = $props()
 
 	const activeCount = $derived(filters.activeCount - (!showDateAndSort && filters.isDateRangeActive ? 1 : 0))
@@ -244,8 +240,6 @@
 			</Drawer.Footer>
 		</Drawer.Content>
 	</Drawer.Root>
-
-	{@render children?.()}
 </div>
 
 <div class="mt-3.5 hidden flex-wrap items-center gap-2 md:flex">

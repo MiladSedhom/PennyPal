@@ -21,9 +21,9 @@
 	import { formatRowDate, type Row } from '../payments/payments-format'
 	import PaymentsTable from '../payments/payments-table.svelte'
 	import SheetView from '../payments/sheet-view.svelte'
-	import PaymentsFilterBar from '../payments/filter-bar/filter-bar.svelte'
-	import ViewSwitcher, { type View } from '../payments/view-switcher.svelte'
 	import Calendar from './calendar.svelte'
+	import FilterBar from './filter-bar/filter-bar.svelte'
+	import type { View } from './view-switcher.svelte'
 
 	const filters = new PaymentFilters()
 	let pagination = $state<PaginationState>({ pageIndex: 0, pageSize: 25 })
@@ -120,12 +120,7 @@
 	</div>
 
 	<div class="mb-4">
-		<PaymentsFilterBar {filters} showDateAndSort={view !== 'calendar'}>
-			<ViewSwitcher
-				class="md:border-l md:border-border md:pl-3"
-				bind:view={() => view, (next) => (view = savedView.current = next)}
-			/>
-		</PaymentsFilterBar>
+		<FilterBar {filters} bind:view={() => view, (next) => (view = savedView.current = next)} />
 	</div>
 
 	{#if view === 'calendar'}
