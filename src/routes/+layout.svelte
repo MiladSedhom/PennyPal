@@ -1,11 +1,15 @@
 <script lang="ts">
 	import './layout.css'
+	import { page } from '$app/state'
 	import favicon from '#lib/assets/favicon.svg'
 	import { ModeWatcher } from 'mode-watcher'
 	import { ConfirmDialog } from '#lib/components/pp/confirm-dialog/index.js'
 	import Header from '#lib/components/header.svelte'
+	import RedesignHeader from './payments-new/header.svelte'
 
 	let { children } = $props()
+
+	const isRedesign = $derived(page.route.id === '/payments-new')
 
 	let pointerPosition = $state({ x: -9999, y: -9999 })
 </script>
@@ -33,13 +37,17 @@
 <ModeWatcher />
 
 <div class="relative isolate flex min-h-screen w-full flex-col bg-background text-foreground">
-	<div
-		aria-hidden="true"
-		class="grid-backdrop pointer-events-none fixed inset-0 -z-10"
-		style:--pointer-x="{pointerPosition.x}px"
-		style:--pointer-y="{pointerPosition.y}px"
-	></div>
-	<Header />
+	{#if isRedesign}
+		<RedesignHeader />
+	{:else}
+		<div
+			aria-hidden="true"
+			class="grid-backdrop pointer-events-none fixed inset-0 -z-10"
+			style:--pointer-x="{pointerPosition.x}px"
+			style:--pointer-y="{pointerPosition.y}px"
+		></div>
+		<Header />
+	{/if}
 
 	<main class="flex-1 overflow-auto w-full max-w-[1440px] mx-auto">
 		{@render children()}

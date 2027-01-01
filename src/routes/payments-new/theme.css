@@ -1,0 +1,42 @@
+/* Colors and fonts of the redesign, applied to the whole document so menus and dialogs match too. */
+:root:has([data-payments-redesign]) {
+	--bits-ui-foreground: #10231a;
+	--bits-ui-foreground-alt: #3f5347;
+	--bits-ui-muted: #f0f2f1;
+	--bits-ui-muted-text: #5f6e66;
+	--bits-ui-border-card: #e3e8e5;
+	--bits-ui-input-border: #c9d2cd;
+	--bits-ui-focus: #15803d;
+	--primary: #15803d;
+	--font-sans: 'Lexend', 'Noto Sans Arabic', system-ui, sans-serif;
+	--font-display: var(--font-sans);
+
+	--panel: #f6f7f6;
+	--soft: #e7f6ec;
+	--soft-ink: #14532d;
+	--heat-1: #f0faf4;
+	--heat-2: #dcf3e5;
+	--heat-3: #bde8cf;
+	--heat-4: #93d8b0;
+}
+
+:root.dark:has([data-payments-redesign]) {
+	--bits-ui-bg: #111814;
+	--bits-ui-foreground: #eaf1ec;
+	--bits-ui-foreground-alt: #b4c2ba;
+	--bits-ui-muted: #1e2822;
+	--bits-ui-muted-text: #93a39a;
+	--bits-ui-border-card: #26322b;
+	--bits-ui-input-border: #3a4a41;
+	--bits-ui-focus: #4ade80;
+	--primary: #4ade80;
+	--primary-foreground: #06210f;
+
+	--panel: #161e1a;
+	--soft: #173926;
+	--soft-ink: #bdf0cf;
+	--heat-1: #14241b;
+	--heat-2: #173926;
+	--heat-3: #1b5535;
+	--heat-4: #207245;
+}
