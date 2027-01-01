@@ -172,7 +172,7 @@
 				</Button>
 			{/if}
 			<div class="ml-auto text-right">
-				<div class="caption">
+				<div class="text-xs font-semibold text-muted-foreground">
 					{activeFilters === 0
 						? 'Total spent'
 						: `Total spent · ${activeFilters} filter${activeFilters === 1 ? '' : 's'} on`}
@@ -185,7 +185,7 @@
 
 		<div class="grid grid-cols-7">
 			{#each daysOf(month).slice(0, 7) as day (day.toString())}
-				<div class="border-b border-border px-1.5 py-2 text-xs font-semibold text-faint md:px-2.5">
+				<div class="border-b border-border px-1.5 py-2 text-xs font-semibold text-muted-foreground md:px-2.5">
 					{weekdayFormat.format(day.toDate(zone))}
 				</div>
 			{/each}
@@ -233,7 +233,9 @@
 			{/each}
 		</div>
 
-		<div class="caption flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:px-6">
+		<div
+			class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold text-muted-foreground md:px-6"
+		>
 			<span>Amounts in {MAIN_CURRENCY}</span>
 			<div class="flex items-center gap-1.5">
 				<span>Daily spend: less</span>
@@ -257,7 +259,7 @@
 				<h2 class="font-display text-base font-semibold tracking-[-0.02em]">
 					{formatDayHeader($state.eager(selected).toString())}
 				</h2>
-				<div class={['caption', fadeWhen(isDayStale)]}>
+				<div class={['text-xs font-semibold text-muted-foreground', fadeWhen(isDayStale)]}>
 					{selectedDay.total === 0 ? 'No payments' : countLabel(selectedDay.total)}
 				</div>
 			</div>
@@ -273,7 +275,7 @@
 							{#if row.note}
 								<span dir="auto" class="min-w-0 font-medium break-words">{row.note}</span>
 							{:else}
-								<span class="text-faint">No note</span>
+								<span class="text-muted-foreground">No note</span>
 							{/if}
 							{#if row.recurringPaymentId}
 								<RepeatIcon class="size-3 shrink-0 text-muted-foreground" aria-label="Created by a recurring payment" />
