@@ -202,7 +202,7 @@
 							? `${formatMoney(spent.total)}, ${countLabel(spent.count)}`
 							: 'no payments'}"
 						style:--shade="{spent ? shadeOf(spent.total) : 0}%"
-						class="flex min-h-16 min-w-0 flex-col items-start border-r border-b border-border bg-[color-mix(in_oklab,var(--primary)_var(--shade),transparent)] px-1.5 text-left outline-offset-[-2px] hover:inset-ring hover:inset-ring-chart aria-pressed:inset-ring-2 aria-pressed:inset-ring-chart md:min-h-24 md:px-2.5 [&:nth-child(7n)]:border-r-0"
+						class="flex min-h-16 min-w-0 flex-col items-start border-r border-b border-border bg-[color-mix(in_oklab,var(--primary)_var(--shade),transparent)] px-1.5 text-left outline-offset-[-2px] active:bg-linear-to-b active:from-foreground/10 active:to-foreground/10 hover:inset-ring hover:inset-ring-chart aria-pressed:inset-ring-2 aria-pressed:inset-ring-chart md:min-h-24 md:px-2.5 [&:nth-child(7n)]:border-r-0"
 					>
 						<span class="flex h-7 items-center">
 							<span
@@ -305,7 +305,7 @@
 			<Button
 				variant="ghost"
 				onclick={() => (showAll = true)}
-				class="h-10 w-full justify-between rounded-none border-t border-border px-4 text-[12.5px] font-semibold text-muted-foreground outline-offset-[-2px]"
+				class="h-10 w-full justify-between rounded-none active:bg-foreground/10 motion-safe:active:not-aria-[haspopup]:scale-100 border-t border-border px-4 text-[12.5px] font-semibold text-muted-foreground outline-offset-[-2px]"
 			>
 				<span>Show {hiddenRows.length} more</span>
 				<span class="tabular-nums">{formatMoney(sumOf(hiddenRows))}</span>

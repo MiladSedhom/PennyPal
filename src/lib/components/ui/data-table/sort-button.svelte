@@ -15,12 +15,12 @@
 </script>
 
 <div class="grid place-items-center max-w-full">
-	<Button {variant} {...restProps} class={['group transition-all duration-200', restProps.class]}>
+	<Button {variant} {...restProps} class={['group', restProps.class]}>
 		{text}
 
 		<span
 			class={[
-				'inline-grid h-4 w-4 max-w-0 group-hover:max-w-4 *:col-start-1 *:row-start-1 overflow-hidden transition-all',
+				'inline-grid h-4 w-4 max-w-0 group-hover:max-w-4 *:col-start-1 *:row-start-1 overflow-hidden transition-[max-width]',
 				isSorted !== false && 'max-w-4'
 			]}
 		>
@@ -30,7 +30,7 @@
 
 			<ArrowUpDownIcon
 				class={[
-					'h-4 w-4 max-w-0 group-hover:max-w-4 overflow-hidden group-hover:scale-100 scale-75 transition-all',
+					'h-4 w-4 max-w-0 group-hover:max-w-4 overflow-hidden group-hover:scale-100 scale-75 transition-[max-width,scale]',
 					isSorted === false ? 'group-hover:scale-in' : 'scale-out'
 				]}
 			/>

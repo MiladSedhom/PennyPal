@@ -217,6 +217,27 @@
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
 	}
+
+	/* Overlays still fade, they just don't zoom or slide. */
+	@media (prefers-reduced-motion: reduce) {
+		* {
+			--tw-enter-scale: 1 !important;
+			--tw-enter-translate-x: 0 !important;
+			--tw-enter-translate-y: 0 !important;
+			--tw-exit-scale: 1 !important;
+			--tw-exit-translate-x: 0 !important;
+			--tw-exit-translate-y: 0 !important;
+		}
+		[data-vaul-drawer] {
+			transition: none !important;
+		}
+		[data-vaul-drawer][data-state='open'] {
+			animation-name: fadeIn !important;
+		}
+		[data-vaul-drawer][data-state='closed'] {
+			animation-name: fadeOut !important;
+		}
+	}
 }
 
 @utility grid-backdrop {
@@ -229,13 +250,13 @@
 }
 
 @utility scale-in {
-	@apply scale-100 rotate-0 opacity-100 transition-all!;
+	@apply scale-100 rotate-0 opacity-100 transition-[scale,rotate,opacity]!;
 }
 @utility scale-out {
-	@apply scale-0 rotate-90 opacity-0 transition-all!;
+	@apply scale-90 rotate-90 opacity-0 transition-[scale,rotate,opacity]! motion-reduce:scale-100 motion-reduce:rotate-0;
 }
 @utility scale-out-reverse {
-	@apply scale-0 -rotate-90 opacity-0 transition-all!;
+	@apply scale-90 -rotate-90 opacity-0 transition-[scale,rotate,opacity]! motion-reduce:scale-100 motion-reduce:rotate-0;
 }
 
 @utility caption {
